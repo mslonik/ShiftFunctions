@@ -1,7 +1,7 @@
 ﻿/*
 	Purpose:		Unit tests of ShiftFunctions.ahk (Test Driven Development).
 	How to run:	Double click this file (summary is shown in a window) or from command line:
-				"C:\Program Files\AutoHotkey\AutoHotkeyU64.exe" /ErrorStdOut SH_UnitTests.ahk | more
+				"C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe" /ErrorStdOut SH_UnitTests.ahk | more
 	Exit code:	Number of failed tests, 0 = everything is fine.
 	How it works:	ShiftFunctions.ahk is included at the end, so its functions are real, but its initialization is never run.
 				The object o_TestSpy records everything what would be sent, displayed or closed. No key is really pressed.
@@ -9,18 +9,18 @@
 	Not covered:	F_Reload() and hotstrings sfreload/, sfrestart/ (they restart the process), real keyboard hook. See TESTS.md.
 	Notes:		Save this file as UTF-8 with BOM. Don't type during the test run (it takes a few seconds).
 */
-#NoEnv
-#SingleInstance, force
-FileEncoding, UTF-8
-SetBatchLines, -1
+#Requires AutoHotkey v2.0
+#SingleInstance Force
+FileEncoding("UTF-8")
 
 AppVersion	:= "test"
 o_TestSpy		:= ""
 T_Failures	:= []	;failures of the current test
 T_Checks		:= 0		;number of checks done by the current test
 T_Dir		:= A_Temp . "\SH_UnitTests_" . DllCall("GetCurrentProcessId")
+OnError(T_OnError)
 T_RunAll()
-ExitApp	;never reached, T_RunAll exits
+ExitApp()	;never reached, T_RunAll exits
 
 ; - - - - - - - - - - - - - - TEST FRAMEWORK - - - - - - - - - - - - - -
 class T_Spy	;records output of ShiftFunctions.ahk
@@ -47,7 +47,7 @@ class T_Spy	;records output of ShiftFunctions.ahk
 	{
 		global v_InputH
 		this.Messages.Push(Text)
-		this.HookDuringBox .= v_InputH.InProgress ? 1 : 0
+		this.HookDuringBox .= (IsObject(v_InputH) and v_InputH.InProgress) ? 1 : 0
 		return this.Answer
 	}
 	OnExit(Code)
@@ -73,24 +73,23 @@ class T_FakeHook	;stands for InputHook, so tests do not touch the real keyboard
 T_RunAll()
 {
 	global
-	local Source, Pos := 1, M, Name, Start, Passed := 0, Failed := 0, Report := "", i, Line, e
+	local Source := FileRead(A_ScriptFullPath), Pos := 1, M := "", Name, Start, Passed := 0, Failed := 0, Report := "", Line, e
 
-	FileRead, Source, %A_ScriptFullPath%
-	while (Pos := RegExMatch(Source, "O`am)^(Test_\w+)\(\)", M, Pos))
+	while (Pos := RegExMatch(Source, "`am)^(Test_\w+)\(\)", &M, Pos))
 	{
-		Pos += M.Len(0)
+		Pos += M.Len[0]
 		Name := M[1]
 		T_Checks := 0
 		Start := A_TickCount
 		T_SetUp()
 		try
-			T_Call(Name)
-		catch e
-			T_Failures.Push("error: " . (IsObject(e) ? e.Message . " " . e.Extra . " (line " . e.Line . ")" : e))
+			%Name%()
+		catch as e
+			T_Failures.Push("error: " . e.Message . " " . e.Extra . " (" . e.What . ", line " . e.Line . ")")
 		T_TearDown()
 		if (T_Checks = 0)	;protection against tests which only seem to pass
 			T_Failures.Push("nothing was checked")
-		if (T_Failures.Length() = 0)
+		if (T_Failures.Length = 0)
 		{
 			Passed++
 			Report .= "ok    " . Name . " (" . A_TickCount - Start . " ms)`n"
@@ -99,7 +98,7 @@ T_RunAll()
 		{
 			Failed++
 			Report .= "FAIL  " . Name . " (" . A_TickCount - Start . " ms)`n"
-			for i, Line in T_Failures
+			for Line in T_Failures
 				Report .= "         " . Line . "`n"
 		}
 	}
@@ -108,35 +107,44 @@ T_RunAll()
 		Failed := 1
 		Report .= "FAIL  no tests were found in this file`n"
 	}
-	FileRemoveDir, %T_Dir%, 1
+	try DirDelete(T_Dir, true)
 	Report .= "`nPassed: " . Passed . ", failed: " . Failed . "`n"
-	FileAppend, %Report%, *, UTF-8
-	if (ErrorLevel)	;no console: started by double click
-		MsgBox, % Failed ? 48 : 64, % A_ScriptName, % Report
-	ExitApp, % Failed
+	try
+		FileAppend(Report, "*", "UTF-8")
+	catch	;no console: started by double click
+		MsgBox(Report, A_ScriptName, Failed ? 48 : 64)
+	ExitApp(Failed)
+}
+
+T_OnError(e, Mode)	;error outside of a test, e.g. in a function called by timer: finish instead of waiting for user
+{
+	try FileAppend("FAIL  unexpected error: " . e.Message . " " . e.Extra . " (" . e.What . ", line " . e.Line . " of " . e.File . ")`n", "*", "UTF-8")
+	catch
+		return 0	;no console: show standard window
+	ExitApp(1)
 }
 
 T_SetUp()
 {
 	global
 	T_Failures	:= []
-	o_TestSpy		:= new T_Spy
+	o_TestSpy		:= T_Spy()
 	F_SetDefaults()
-	v_InputH		:= new T_FakeHook
+	v_InputH		:= T_FakeHook()
 	A_Args		:= []
-	SendLevel, 0
-	FileCreateDir, %T_Dir%
-	SetWorkingDir, %T_Dir%
+	SendLevel(0)
+	DirCreate(T_Dir)
+	SetWorkingDir(T_Dir)
 }
 
 T_TearDown()
 {
 	global
-	v_InputH.Stop()
-	SetTimer, F_ShiftTimeout, Off
-	Menu, Tray, DeleteAll
-	SetWorkingDir, %A_ScriptDir%
-	FileDelete, %T_Dir%\*.*	;only files; removing of the whole folder takes 0.5 s, so it is done once, at the end
+	if (IsObject(v_InputH))	;F_SetDefaults called by a test clears it
+		v_InputH.Stop()
+	SetTimer(F_ShiftTimerElapsed, 0)
+	SetWorkingDir(A_ScriptDir)
+	try FileDelete(T_Dir . "\*.*")	;only files; removing of the whole folder takes 0.5 s, so it is done once, at the end
 }
 
 T_Eq(Actual, Expected, What)
@@ -153,13 +161,6 @@ T_Has(Text, Part, What)
 	T_Checks++
 	if (!InStr(Text, Part, true))
 		T_Failures.Push(What . ": [" . Part . "] not found in [" . SubStr(Text, 1, 200) . "]")
-}
-
-T_Call(Name, Params*)	;call function which may not exist yet
-{
-	if (!IsFunc(Name))
-		throw Exception("function does not exist: " . Name)
-	return Func(Name).Call(Params*)
 }
 
 T_Down(Key)
@@ -187,7 +188,7 @@ T_Type(Key, Char := "")	;the same order as for InputHook: key down, character, k
 
 T_Hotstring(Name)
 {
-	Gosub, % ":*:" . Name
+	F_Hotstring(":*:" . Name)
 }
 
 T_Polish()	;two diacritics are enough for tests
@@ -199,44 +200,42 @@ T_Polish()	;two diacritics are enough for tests
 
 T_Ini(Name, Settings := "", Diacritic := true)	;create .ini file, return its full path
 {
-	global T_Dir
 	Defaults := {OverallStatus: 1, ShiftCapital: 1, ShiftDiacritics: 1, ShiftCapsLock: 1, SendLevel: 1, MinSendLevel: 2}
 	Text := "[Global]`n"
 	if (IsObject(Settings))
-		for Key, Value in Settings
-			Defaults[Key] := Value
-	for Key, Value in Defaults
+		for Key, Value in Settings.OwnProps()
+			Defaults.%Key% := Value
+	for Key, Value in Defaults.OwnProps()
 		Text .= Key . "=" . Value . "`n"
 	if (Diacritic)
 		Text .= "[Diacritic1]`nBaseKey=a`nDiacritic={U+0105}`nShiftBaseKey=A`nShiftDiacritic={U+0104}`n"
-	FileAppend, %Text%, %T_Dir%\%Name%, UTF-8-RAW	;without BOM, otherwise the first section is not recognized by Windows
+	FileAppend(Text, T_Dir . "\" . Name, "UTF-8-RAW")	;without BOM, otherwise the first section is not recognized by Windows
 	return T_Dir . "\" . Name
 }
 
 T_IniValue(File, Key, Section := "Global")
 {
-	IniRead, Value, %File%, %Section%, %Key%
-	return Value
+	return IniRead(File, Section, Key, "ERROR")
 }
 
 T_MenuText(Position)	;text of the Tray menu item
 {
-	VarSetCapacity(Text, 1000, 0)
-	DllCall("GetMenuStringW", "Ptr", MenuGetHandle("Tray"), "UInt", Position - 1, "WStr", Text, "Int", 400, "UInt", 0x400)
-	return Text
+	Text := Buffer(1000, 0)
+	DllCall("GetMenuStringW", "Ptr", A_TrayMenu.Handle, "UInt", Position - 1, "Ptr", Text, "Int", 400, "UInt", 0x400)
+	return StrGet(Text, "UTF-16")
 }
 
 T_Menu()	;states displayed in Tray menu: overall, Capital, Diacritics, CapsLock, e.g. "1111"
 {
 	Result := ""
-	for i, Position in [1, 3, 4, 5]
+	for Position in [1, 3, 4, 5]
 		Result .= InStr(T_MenuText(Position), "`tENABLED") ? 1 : InStr(T_MenuText(Position), "`tDISABLED") ? 0 : "?"
 	return Result
 }
 
-T_IsChecked(MenuName, Position)
+T_IsChecked(SubMenu, Position)
 {
-	return (DllCall("GetMenuState", "Ptr", MenuGetHandle(MenuName), "UInt", Position - 1, "UInt", 0x400, "UInt") & 8) ? 1 : 0
+	return (DllCall("GetMenuState", "Ptr", SubMenu.Handle, "UInt", Position - 1, "UInt", 0x400, "UInt") & 8) ? 1 : 0
 }
 
 ; - - - - - - - - - - - - - - F_OCD: LETTERS - - - - - - - - - - - - - -
@@ -334,7 +333,7 @@ Test_CapitalUnicode_AllLetters()
 {
 	global
 	local Expected := ""
-	Loop, 26
+	Loop 26
 	{
 		v_Char := Chr(96 + A_Index)	;small letters on purpose: Switch must ignore case
 		F_CapitalUnicode()
@@ -347,7 +346,7 @@ Test_SmallUnicode_AllLetters()
 {
 	global
 	local Expected := ""
-	Loop, 26
+	Loop 26
 	{
 		v_Char := Chr(96 + A_Index)
 		F_SmallUnicode()
@@ -433,7 +432,7 @@ Test_SpecialCharacters_ShiftTapped()	;no. 15
 	T_Eq(f_SPA, 0, "f_SPA")
 }
 
-; - - - - - - - - - - - - - - F_Diacritics - - - - - - - - - - - - - -
+; - - - - - - - - - - - - - - F_SendDiacritic - - - - - - - - - - - - - -
 Test_Diacritic_Small()
 {
 	global
@@ -567,7 +566,7 @@ Test_BothShifts_SlowlyAreNotReset()
 {
 	global
 	T_Down("LShift")
-	F_ShiftTimeout()	;the same what timer does after 100 ms
+	F_ShiftTimerElapsed()	;the same what timer does after 100 ms
 	T_Eq(f_ShiftTimeout, 0, "f_ShiftTimeout")
 	T_Down("RShift")
 	T_Eq(f_WasReset, 0, "f_WasReset")
@@ -579,11 +578,11 @@ Test_CheckIfTimeElapsed_StartsTimer()
 	f_LShift := true
 	F_CheckIfTimeElapsed(20)
 	T_Eq(f_ShiftTimeout, 1, "timer is running")
-	Sleep, 100
+	Sleep(100)
 	T_Eq(f_ShiftTimeout, 0, "timer has elapsed")
 }
 
-; - - - - - - - - - - - - - - F_CapsLock - - - - - - - - - - - - - -
+; - - - - - - - - - - - - - - F_CountShiftTaps - - - - - - - - - - - - - -
 Test_CapsLock_ThreeTaps()
 {
 	global
@@ -592,7 +591,7 @@ Test_CapsLock_ThreeTaps()
 	T_Eq(o_TestSpy.CapsLock, 0, "after 2 taps")
 	T_Tap("LShift")
 	T_Eq(o_TestSpy.CapsLock, 1, "after 3 taps")
-	Loop, 3
+	Loop 3
 		T_Tap("RShift")
 	T_Eq(o_TestSpy.CapsLock, 0, "after next 3 taps")
 }
@@ -611,7 +610,7 @@ Test_CapsLock_Disabled()
 {
 	global
 	f_CapsLock := false
-	Loop, 3
+	Loop 3
 		T_Tap("LShift")
 	T_Eq(o_TestSpy.CapsLock, 0, "CapsLock")
 }
@@ -621,7 +620,7 @@ Test_CapsLock_AlreadyOnAtStart()	;plan no. 5
 	global
 	o_TestSpy.CapsLock := true
 	F_SetDefaults()
-	Loop, 3
+	Loop 3
 		T_Tap("LShift")
 	T_Eq(o_TestSpy.CapsLock, 0, "the first 3 taps switch it off")
 }
@@ -633,16 +632,16 @@ Test_CapsLock_Key()	;state is read before it is changed by the system
 	T_Eq(f_IfCapsLock, 1, "f_IfCapsLock")
 }
 
-; - - - - - - - - - - - - - - F_Capital - - - - - - - - - - - - - -
+; - - - - - - - - - - - - - - F_SendCapital - - - - - - - - - - - - - -
 Test_Capital_AllCharacters()
 {
 	global
 	local i, Pair
-	for i, Pair in [["``","~"],["1","{!}"],["2","@"],["3","{#}"],["4","$"],["5","%"],["6","{^}"],["7","&"],["8","*"],["9","("],["0",")"],["-","_"],["=","{+}"],["[","{{}"],["]","{}}"],["\","|"],[";",":"],["'",""""],[",","<"],[".",">"],["/","?"],["a","A"]]
+	for i, Pair in [["``","~"],["1","{!}"],["2","@"],["3","{#}"],["4","$"],["5","%"],["6","{^}"],["7","&"],["8","*"],["9","("],["0",")"],["-","_"],["=","{+}"],["[","{{}"],["]","{}}"],["\","|"],[";",":"],["'",'"'],[",","<"],[".",">"],["/","?"],["a","A"]]
 	{
 		o_TestSpy.Sent := ""
 		v_Char := Pair[1]
-		F_Capital()
+		F_SendCapital()
 		T_Eq(o_TestSpy.Sent, Pair[2], Pair[1])
 	}
 }
@@ -653,8 +652,8 @@ Test_Startup_Default()
 	global
 	A_Args := [T_Ini("a.ini")]
 	F_Startup()
-	T_Eq(o_TestSpy.Messages.Length(), 0, "no messages")
-	T_Eq(o_TestSpy.Exits.Length(), 0, "no exit")
+	T_Eq(o_TestSpy.Messages.Length, 0, "no messages")
+	T_Eq(o_TestSpy.Exits.Length, 0, "no exit")
 	T_Eq(v_InputH.InProgress, 1, "InputHook")
 	T_Eq(v_InputH.MinSendLevel, 2, "MinSendLevel")
 	T_Eq(T_Menu(), "1111", "menu")
@@ -694,8 +693,8 @@ Test_Startup_SendLevels()
 	F_Startup()
 	T_Eq(c_OutputSL . c_InputSL, "03", "levels")
 	T_Eq(v_InputH.MinSendLevel, 3, "InputHook")
-	T_Eq(T_IsChecked("SendLevelSumbmenu", 1) . T_IsChecked("SendLevelSumbmenu", 2), "10", "SendLevel menu")
-	T_Eq(T_IsChecked("MinSendLevelSubm", 3) . T_IsChecked("MinSendLevelSubm", 4), "01", "MinSendLevel menu")
+	T_Eq(T_IsChecked(o_MenuSendLevel, 1) . T_IsChecked(o_MenuSendLevel, 2), "10", "SendLevel menu")
+	T_Eq(T_IsChecked(o_MenuMinSendLevel, 3) . T_IsChecked(o_MenuMinSendLevel, 4), "01", "MinSendLevel menu")
 }
 
 Test_Startup_WarnsAboutLoop()
@@ -728,7 +727,7 @@ Test_Startup_SwitchAfterIniFile()	;plan no. 7
 	A_Args := [File, "-scdisable"]
 	F_InputArguments()
 	T_Eq(v_ConfigIni, File, "v_ConfigIni")
-	T_Eq(o_TestSpy.Messages.Length(), 0, "no questions")
+	T_Eq(o_TestSpy.Messages.Length, 0, "no questions")
 }
 
 Test_InputArguments_NoIniFile()
@@ -753,7 +752,7 @@ Test_InputArguments_ManyIniFiles_Yes()
 	o_TestSpy.FileToSelect := T_Ini("b.ini")
 	F_InputArguments()
 	T_Eq(v_ConfigIni, o_TestSpy.FileToSelect, "v_ConfigIni")
-	T_Eq(o_TestSpy.Exits.Length(), 0, "no exit")
+	T_Eq(o_TestSpy.Exits.Length, 0, "no exit")
 }
 
 Test_InputArguments_ManyIniFiles_No()
@@ -785,18 +784,18 @@ Test_AllShippedIniFiles()
 {
 	global
 	local Count := 0, File, Keys, i, Key, Text
-	Loop, Files, %A_ScriptDir%\*.ini
+	Loop Files, A_ScriptDir . "\*.ini"
 	{
 		Count++
 		File := T_Dir . "\" . A_LoopFileName
-		FileCopy, %A_LoopFileLongPath%, %File%	;work on a copy: missing parameters are written to the file
-		FileRead, Text, %File%
-		RegExReplace(Text, "`am)^(Shift)?Diacritic[ \t]*=[ \t]*\S", "", Keys)	;key may have no diacritic, e.g. "q" in German1.ini has no capital version
+		FileCopy(A_LoopFileFullPath, File)	;work on a copy: missing parameters are written to the file
+		Text := FileRead(File)
+		RegExReplace(Text, "`am)^(Shift)?Diacritic[ \t]*=[ \t]*\S", "", &Keys)	;key may have no diacritic, e.g. "q" in German1.ini has no capital version
 		F_SetDefaults()
 		A_Args := [File]
 		F_Startup()
-		T_Eq(a_BaseKey.Length(), Keys, A_LoopFileName . " base keys")
-		T_Eq(a_Diacritic.Length(), Keys, A_LoopFileName . " diacritics")
+		T_Eq(a_BaseKey.Length, Keys, A_LoopFileName . " base keys")
+		T_Eq(a_Diacritic.Length, Keys, A_LoopFileName . " diacritics")
 		for i, Text in o_TestSpy.Messages
 			T_Eq(InStr(Text, "Incomplete"), 0, A_LoopFileName . " message about incomplete section")
 		for i, Key in a_BaseKey
@@ -804,29 +803,29 @@ Test_AllShippedIniFiles()
 		v_InputH.Stop()
 	}
 	if (Count = 0)
-		throw Exception("no .ini files found")
+		throw Error("no .ini files found")
 }
 
 Test_ReadIni_EmptyDiacriticIsSkipped()	;no. 18
 {
 	global
 	local File := T_Ini("a.ini")
-	FileAppend, [Diacritic2]`nBaseKey=q`nDiacritic={U+0040}`nShiftBaseKey=`nShiftDiacritic=`n, %File%, UTF-8-RAW
+	FileAppend("[Diacritic2]`nBaseKey=q`nDiacritic={U+0040}`nShiftBaseKey=`nShiftDiacritic=`n", File, "UTF-8-RAW")
 	A_Args := [File]
 	F_Startup()
-	T_Eq(a_BaseKey.Length() . a_Diacritic.Length(), "33", "number of diacritics")
+	T_Eq(a_BaseKey.Length . a_Diacritic.Length, "33", "number of diacritics")
 	T_Eq(T_IniValue(File, "ShiftBaseKey", "Diacritic2"), "", ".ini file is not changed")
-	T_Eq(o_TestSpy.Messages.Length(), 0, "no messages")
+	T_Eq(o_TestSpy.Messages.Length, 0, "no messages")
 }
 
 Test_ReadIni_DiacriticWithoutKey()
 {
 	global
 	local File := T_Ini("a.ini")
-	FileAppend, [Diacritic2]`nDiacritic={U+0040}`n, %File%, UTF-8-RAW
+	FileAppend("[Diacritic2]`nDiacritic={U+0040}`n", File, "UTF-8-RAW")
 	A_Args := [File]
 	F_Startup()
-	T_Eq(a_BaseKey.Length() . a_Diacritic.Length(), "22", "number of diacritics")
+	T_Eq(a_BaseKey.Length . a_Diacritic.Length, "22", "number of diacritics")
 	T_Has(o_TestSpy.Messages[1], "Incomplete section [Diacritic2]", "message")
 }
 
@@ -834,11 +833,11 @@ Test_ReadIniParam()
 {
 	global
 	local File := T_Ini("a.ini", {Empty: ""}), Value := "default"
-	T_Eq(F_Read_IniParam(Value, File, "Global", "SendLevel"), "correct", "result")
+	T_Eq(F_Read_IniParam(&Value, File, "Global", "SendLevel"), "correct", "result")
 	T_Eq(Value, 1, "value")
 	Value := "default"
-	T_Eq(F_Read_IniParam(Value, File, "Global", "Missing"), "ERROR", "result, missing")
-	T_Eq(F_Read_IniParam(Value, File, "Global", "Empty"), "", "result, empty")
+	T_Eq(F_Read_IniParam(&Value, File, "Global", "Missing"), "ERROR", "result, missing")
+	T_Eq(F_Read_IniParam(&Value, File, "Global", "Empty"), "", "result, empty")
 	T_Eq(Value, "default", "value is not changed")
 }
 
@@ -846,7 +845,7 @@ Test_ReadIniParam_MessageText()	;plan no. 12
 {
 	global
 	local File := T_Ini("a.ini"), Value := ""
-	F_Read_IniParam(Value, File, "Global", "Missing")
+	F_Read_IniParam(&Value, File, "Global", "Missing")
 	T_Has(o_TestSpy.Messages[1], "Problem with reading parameter Missing", "message")
 }
 
@@ -854,7 +853,7 @@ Test_ValidateIniParam_WritesDefault()
 {
 	global
 	local File := T_Ini("a.ini"), Value := "default"
-	F_Validate_IniParam(Value, File, "Global", "Missing")
+	F_Validate_IniParam(&Value, File, "Global", "Missing")
 	T_Eq(T_IniValue(File, "Missing"), "default", "written value")
 }
 
@@ -862,7 +861,7 @@ Test_ValidateIniParam_MessageText()	;plan no. 12
 {
 	global
 	local File := T_Ini("a.ini"), Value := "default"
-	F_Validate_IniParam(Value, File, "Global", "Missing")
+	F_Validate_IniParam(&Value, File, "Global", "Missing")
 	T_Has(o_TestSpy.Messages[2], "Default value of Missing was written to the file", "message")
 }
 
@@ -872,9 +871,9 @@ Test_ChangeConfig_LoadsFile()	;plan no. 10
 	A_Args := [T_Ini("a.ini")]
 	F_Startup()
 	o_TestSpy.FileToSelect := T_Ini("b.ini", {ShiftCapital: 0, MinSendLevel: 3})
-	T_Call("F_ChangeConfig")
+	F_ChangeConfig()
 	T_Eq(v_ConfigIni, o_TestSpy.FileToSelect, "v_ConfigIni")
-	T_Eq(a_BaseKey.Length(), 2, "old diacritics are replaced")
+	T_Eq(a_BaseKey.Length, 2, "old diacritics are replaced")
 	T_Eq(T_Menu(), "1011", "menu")
 	T_Has(T_MenuText(10), "b.ini", "menu item")
 	T_Eq(v_InputH.MinSendLevel, 3, "MinSendLevel")
@@ -886,8 +885,8 @@ Test_ChangeConfig_Cancelled()	;plan no. 10
 	local File := T_Ini("a.ini")
 	A_Args := [File]
 	F_Startup()
-	T_Call("F_ChangeConfig")
-	T_Eq(o_TestSpy.Exits.Length(), 0, "application is still running")
+	F_ChangeConfig()
+	T_Eq(o_TestSpy.Exits.Length, 0, "application is still running")
 	T_Eq(v_ConfigIni, File, "v_ConfigIni")
 }
 
@@ -898,10 +897,10 @@ Test_ChangeConfig_WrongFile()	;plan no. 10
 	A_Args := [File]
 	F_Startup()
 	o_TestSpy.FileToSelect := T_Ini("wrong.ini", "", false)
-	T_Call("F_ChangeConfig")
-	T_Eq(o_TestSpy.Exits.Length(), 0, "application is still running")
+	F_ChangeConfig()
+	T_Eq(o_TestSpy.Exits.Length, 0, "application is still running")
 	T_Eq(v_ConfigIni, File, "v_ConfigIni")
-	T_Eq(a_BaseKey.Length(), 2, "diacritics are kept")
+	T_Eq(a_BaseKey.Length, 2, "diacritics are kept")
 }
 
 Test_Save_FullPath()	;no. 17: file chosen from the window or given with full path
@@ -911,7 +910,7 @@ Test_Save_FullPath()	;no. 17: file chosen from the window or given with full pat
 	f_ShiftFunctions := false, f_Capital := false, f_Diacritics := false, f_CapsLock := false
 	F_Save()
 	T_Eq(T_IniValue(v_ConfigIni, "OverallStatus") . T_IniValue(v_ConfigIni, "ShiftCapital") . T_IniValue(v_ConfigIni, "ShiftDiacritics") . T_IniValue(v_ConfigIni, "ShiftCapsLock"), "0000", "saved values")
-	T_Eq(o_TestSpy.Messages.Length(), 1, "only confirmation is displayed")
+	T_Eq(o_TestSpy.Messages.Length, 1, "only confirmation is displayed")
 }
 
 ; - - - - - - - - - - - - - - TRAY MENU AND HOTSTRINGS - - - - - - - - - - - - - -
@@ -988,13 +987,12 @@ Test_AllDisabledAndSaved_MenuClickEnables()	;everything was disabled, saved and 
 	for i, Pair in [[3, "1100"], [4, "1010"], [5, "1001"]]
 	{
 		F_SetDefaults()
-		v_InputH := new T_FakeHook
+		v_InputH := T_FakeHook()
 		F_MenuTray()
 		v_InputH.Start()
 		v_ConfigIni := File := T_Ini(i . ".ini")
 		F_Toggle()
 		F_Save()
-		Menu, Tray, DeleteAll
 
 		F_SetDefaults()
 		A_Args := [File]
@@ -1004,7 +1002,6 @@ Test_AllDisabledAndSaved_MenuClickEnables()	;everything was disabled, saved and 
 		T_Eq(T_Menu(), Pair[2], "menu after click " . Pair[1])
 		T_Eq(v_InputH.InProgress, 1, "InputHook after click " . Pair[1])
 		v_InputH.Stop()
-		Menu, Tray, DeleteAll
 	}
 }
 
@@ -1015,14 +1012,13 @@ Test_AllDisabled_HotstringEnables()
 	for i, Pair in [["sfcenable/", "1100"], ["sfdtoggle/", "1010"], ["sflenable/", "1001"], ["sfenable/", "1111"], ["sftoggle/", "1111"]]
 	{
 		F_SetDefaults()
-		v_InputH := new T_FakeHook
+		v_InputH := T_FakeHook()
 		F_MenuTray()
 		v_InputH.Start()
 		F_Toggle()
 		T_Hotstring(Pair[1])
 		T_Eq(T_Menu(), Pair[2], Pair[1] . " menu")
 		T_Eq(v_InputH.InProgress, 1, Pair[1] . " InputHook")
-		Menu, Tray, DeleteAll
 	}
 }
 
@@ -1057,13 +1053,13 @@ Test_PauseInput_Nested()	;the second window opened e.g. from Tray menu, when the
 {
 	global
 	v_InputH.Start()
-	T_Call("F_PauseInput")
-	T_Call("F_PauseInput")
+	F_PauseInput()
+	F_PauseInput()
 	F_SetOverallStatus(true)
 	T_Eq(v_InputH.InProgress, 0, "both windows")
-	T_Call("F_ResumeInput")
+	F_ResumeInput()
 	T_Eq(v_InputH.InProgress, 0, "one window")
-	T_Call("F_ResumeInput")
+	F_ResumeInput()
 	T_Eq(v_InputH.InProgress, 1, "no window")
 }
 
@@ -1073,9 +1069,9 @@ Test_ResumeInput_ForgetsKeys()	;keys pressed during the pause are not known
 	T_Polish()
 	T_Type("a")
 	T_Down("LShift")
-	T_Call("F_PauseInput")
+	F_PauseInput()
 	o_TestSpy.CapsLock := true
-	T_Call("F_ResumeInput")
+	F_ResumeInput()
 	T_Eq(f_LShift, 0, "f_LShift")
 	T_Eq(f_IfCapsLock, 1, "f_IfCapsLock")
 	T_Tap("LShift")
@@ -1087,11 +1083,11 @@ Test_Help_IsAligned()	;names narrower than one tab need two tabs. Width depends 
 	global
 	local Line, M, Count := 0
 	F_Help()
-	Loop, Parse, % o_TestSpy.Messages[1], `n
-		if (RegExMatch(A_LoopField, "O)^(sf\w+/)(\t+)", M))
+	Loop Parse, o_TestSpy.Messages[1], "`n"
+		if (RegExMatch(A_LoopField, "^(sf\w+/)(\t+)", &M))
 		{
 			Count++
-			T_Eq(M.Len(2), (M.Len(1) < 10 or M[1] = "sfrestart/") ? 2 : 1, M[1] . " number of tabs")
+			T_Eq(M.Len[2], (M.Len[1] < 10 or M[1] = "sfrestart/") ? 2 : 1, M[1] . " number of tabs")
 		}
 	T_Eq(Count, 22, "number of hotstrings")
 }
@@ -1104,7 +1100,7 @@ Test_Hotstrings_Exit()	;plan no. 11
 	{
 		o_TestSpy.Exits := []
 		T_Hotstring(Name)
-		T_Eq(o_TestSpy.Exits.Length(), 1, Name . " exits")
+		T_Eq(o_TestSpy.Exits.Length, 1, Name . " exits")
 	}
 }
 
@@ -1117,14 +1113,22 @@ Test_Hotstrings_Messages()
 	for i, Pair in [["sfhelp/", "Application hotstrings"], ["sfstatus/", "Current status is"], ["sfstate/", "Current status is"], ["sfsave/", "Your settings is saved"], ["sfswitch/", "is DISABLED"], ["sftoggle/", "is ENABLED"]]
 	{
 		T_Hotstring(Pair[1])
-		T_Has(o_TestSpy.Messages[o_TestSpy.Messages.Length()], Pair[2], Pair[1])
+		T_Has(o_TestSpy.Messages[o_TestSpy.Messages.Length], Pair[2], Pair[1])
 	}
 }
 
-Test_Hotstrings_ReloadExists()	;only existence, because it would restart the tests
+Test_Hotstrings_AllExist()	;Hotstring() throws an error if hotstring does not exist
 {
-	T_Eq(IsLabel(":*:sfreload/") ? 1 : 0, 1, "sfreload/")
-	T_Eq(IsLabel(":*:sfrestart/") ? 1 : 0, 1, "sfrestart/")
+	global
+	local Name, M := "", Count := 0
+	F_Help()
+	Loop Parse, o_TestSpy.Messages[1], "`n"
+		if (RegExMatch(A_LoopField, "^(sf\w+/)", &M))
+		{
+			Count++
+			Hotstring(":*:" . M[1], , "On")
+		}
+	T_Eq(Count, 22, "all hotstrings from help exist")
 }
 
 Test_Status()
@@ -1153,7 +1157,7 @@ Test_SetSendLevel()
 	v_ConfigIni := T_Ini("a.ini")
 	F_SetSendLevel("0")
 	T_Eq(c_OutputSL, 0, "c_OutputSL")
-	T_Eq(T_IsChecked("SendLevelSumbmenu", 1) . T_IsChecked("SendLevelSumbmenu", 2), "10", "menu")
+	T_Eq(T_IsChecked(o_MenuSendLevel, 1) . T_IsChecked(o_MenuSendLevel, 2), "10", "menu")
 	F_SetSendLevel("2")
 	T_Has(o_TestSpy.Messages[1], "never ending self-loop", "warning")
 }
@@ -1165,7 +1169,7 @@ Test_SetSendLevel_IsUsedAndSaved()	;no. 16, no. 17: SendLevel command changes on
 	v_ConfigIni := T_Ini("a.ini")
 	F_SetSendLevel("0")
 	T_Eq(T_IniValue(v_ConfigIni, "SendLevel"), 0, "saved")
-	SendLevel, 1	;new thread starts with the previous default value
+	SendLevel(1)	;new thread starts with the previous default value
 	T_Type("a")
 	T_Eq(o_TestSpy.Levels, "0", "level used by Send")
 }
@@ -1178,7 +1182,7 @@ Test_SetMinSendLevel()
 	F_SetMinSendLevel("3")
 	T_Eq(c_InputSL, 3, "c_InputSL")
 	T_Eq(v_InputH.MinSendLevel, 3, "InputHook")
-	T_Eq(T_IsChecked("MinSendLevelSubm", 3) . T_IsChecked("MinSendLevelSubm", 4), "01", "menu")
+	T_Eq(T_IsChecked(o_MenuMinSendLevel, 3) . T_IsChecked(o_MenuMinSendLevel, 4), "01", "menu")
 	F_SetMinSendLevel("1")
 	T_Has(o_TestSpy.Messages[1], "never ending self-loop", "warning")
 }
@@ -1213,30 +1217,29 @@ Test_InitiateInputHook_Disabled()
 Test_CheckDuplicates_FindsScript()	;plan no. 13
 {
 	global
-	local File := T_Dir . "\ShiftFunctions.ahk", Pid_, Found := ""
-	FileAppend, #NoTrayIcon`n#Persistent`n, %File%
-	Run, "%A_AhkPath%" "%File%", , , Pid_
+	local File := T_Dir . "\ShiftFunctions.ahk", Pid_ := 0, Found := ""
+	FileAppend("#NoTrayIcon`nPersistent()`n", File)
+	Run('"' . A_AhkPath . '" "' . File . '"', , , &Pid_)
 	try
 	{
-		Loop, 30	;wait until it is started
+		Loop 30	;wait until it is started
 		{
-			Sleep, 100
-			Found := T_Call("F_IsScriptRunning", "ShiftFunctions.ahk")
+			Sleep(100)
+			Found := F_IsScriptRunning("ShiftFunctions.ahk")
 			if (Found)
 				break
 		}
 		T_Eq(Found, 1, "copy is found")
-		T_Eq(T_Call("F_IsScriptRunning", "NoSuchScript.ahk"), 0, "other name is not found")
+		T_Eq(F_IsScriptRunning("NoSuchScript.ahk"), 0, "other name is not found")
 		F_CheckDuplicates()
 		T_Has(o_TestSpy.Messages[1], "Second running instance", "message")
 	}
 	finally
 	{
-		Process, Close, %Pid_%
-		Process, WaitClose, %Pid_%, 2
+		ProcessClose(Pid_)
+		ProcessWaitClose(Pid_, 2)
 	}
 }
 
 ; - - - - - - - - - - - - - - TESTED SCRIPT - - - - - - - - - - - - - -
 #Include %A_ScriptDir%\ShiftFunctions.ahk
-#Warn, All, Off

@@ -4,7 +4,7 @@ Application name: **Shift Diacritic**.
 
 Operating system: Microsoft Windows Ⓡ.
 
-Programming language: AutoHotkey (scripting language for RPA), version 1.1.x.
+Programming language: AutoHotkey (scripting language for RPA), version 2.0 or later. The last version for AutoHotkey 1.1 is 1.3.19 (tag *v1.3.19*).
 
 License: GNU GPL v3.x (GNU's Not Unix! General Public License).
 
