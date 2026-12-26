@@ -130,6 +130,8 @@ F_Hotstring(ThisHotkey)	;one function for all hotstrings, so SH_UnitTests.ahk ca
 }
 ; - - - - - - - - - - - - - - GLOBAL HOTKEYS: END- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+#Include %A_ScriptDir%\ShiftFunctions_Gui.ahk	;configuration window
+
 ; - - - - - - - - - - - - - - DEFINITIONS OF FUNCTIONS: BEGINNING- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_SetDefaults()	;default values of all global variables; called also by SH_UnitTests.ahk before each test
 {
@@ -986,7 +988,7 @@ F_ReadIni()		;process Config.ini parameters
 F_AddDiacritic(Section, KeyParameter, DiacriticParameter)	;pair without values is skipped, e.g. "q" → "@" in German1.ini has no capital version
 {
 	global	;assume-global mode of operation
-	local	Key 		:= IniRead(v_ConfigIni, Section, KeyParameter, "")
+	local	Key 		:= F_GuiDecode(IniRead(v_ConfigIni, Section, KeyParameter, ""))	;key which is not ASCII is written as a code, e.g. {U+00F6}
 		,	Diacritic := IniRead(v_ConfigIni, Section, DiacriticParameter, "")
 
 	if (Key != "") and (Diacritic != "")
