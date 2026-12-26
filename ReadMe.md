@@ -1,6 +1,6 @@
 # Quick info
 
-Application name: **Shift Diacritic**.
+Application name: **Shift Functions**.
 
 Operating system: Microsoft Windows Ⓡ.
 
@@ -211,7 +211,7 @@ Taking into consideration above statements I've prepared the following tactics:
 |:------------------- |:------------------:|:-------------------:|:----------------:|:-----------:|
 | dead key            |         /a         |          ą          |    Hotstrings    |             |
 | hotstring           |         a^         |          ą          |    Hotstrings    |             |
-| sticky key backward |      a/<Shift/>    |          ą          | Shift Diacritic  |      ☑      |
+| sticky key backward |      a/<Shift/>    |          ą          | Shift Functions  |      ☑      |
 | dead key            |         /a         |          ą          |    Hotstrings    |             |
 | double  tripple     |  aa                | ą                   |  Double Diacritic|             |
 
@@ -254,9 +254,9 @@ This tactics can be easily realized with use of [Hotstrings](https://github.com/
 
 <br /><br />
 
-## Sticky key backward (Shift Diacritic)
+## Sticky key backward (Shift Functions)
 
-The **Shift Diacritic** slightly modifies the tactics:
+The **Shift Functions** application slightly modifies the tactics:
 
 - primary keys are pressed as usual,
 - as secondary keys any **Shift** key can be used (R or L) as modifiers (sticky keys),
@@ -348,9 +348,10 @@ All necessary files, including example .ini files, are packed into the executabl
 | Branch   | AutoHotkey | Content |
 | :------- | :--------: | :------ |
 | *master* | 2.0+       | Released version. Recommended for users. |
-| *ahk-v2* | 2.0+       | Development: new functions are prepared and tested here, then moved to *master*. |
+| *ahk-v2* | 2.0+       | Code for AutoHotkey v2: new functions are prepared and tested here, then moved to *master*. |
+| *v.1.1.x* | 1.1.34+   | Code for AutoHotkey 1.1, starting from version 1.3.19. No new functions, only corrections if they are necessary. |
 
-The last version for AutoHotkey 1.1 has no branch of its own. It is available under the tag [v1.3.19](https://github.com/mslonik/ShiftDiacritic/tree/v1.3.19). Each release has its tag, e.g. *v2.0.1*.
+Each release has its tag, e.g. [v2.1.0](https://github.com/mslonik/ShiftDiacritic/tree/v2.1.0) or [v1.3.19](https://github.com/mslonik/ShiftDiacritic/tree/v1.3.19), the last release for AutoHotkey 1.1.
 
 ## Application control
 The are available the following ways to control **ShiftFunctions** behavior, enabling / disabling :
