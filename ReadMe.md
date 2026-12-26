@@ -324,7 +324,25 @@ Any character modified by **ShiftFunctions** script is fed back (send back) to k
 4. You will be asked to choose a configuration (.ini) file. If there is none, you can create it in the [configuration window](#configuration-window).
 
 ### Executable file
-The executable file (*ShiftFunctions.exe*) is not a part of this repository. If you need it, e.g. for a computer without AutoHotkey, create it from *ShiftFunctions.ahk* with **Ahk2Exe** (it can be installed from *AutoHotkey Dash* → *Compile*) and choose *AutoHotkey64.exe* version 2 as the base file. The icon file *imageres_122.ico* is not included: use any other icon under this name or remove the line `;@Ahk2Exe-SetMainIcon` from *ShiftFunctions.ahk*.
+The executable file (*ShiftFunctions.exe*) is not stored in this repository anymore, **for security reasons**:
+- it is not possible to review the content of an executable file, contrary to the script, so you would have to trust that it was really made from this code;
+- an executable file in a repository could be replaced with a harmful one, and it would be difficult to notice;
+- executable files made from scripts are often reported by antivirus programs, also when they are harmless.
+
+You do not need it if AutoHotkey is installed: just run *ShiftFunctions.ahk*. If you want to have it, e.g. for a computer without AutoHotkey, make it on your own:
+1. Install the compiler **Ahk2Exe**: run *AutoHotkey Dash* from the Start menu and choose *Compile*. If the compiler is missing, you are asked whether to download it.
+2. Prepare the icon: copy any icon file to the folder with the script and name it *imageres_122.ico*. Without an icon, remove the line starting with `;@Ahk2Exe-SetMainIcon` from *ShiftFunctions.ahk*.
+3. In the window of **Ahk2Exe** choose:
+   - *Source (script file)*: *ShiftFunctions.ahk*,
+   - *Destination (.exe file)*: *ShiftFunctions.exe*,
+   - *Base File (.bin, .exe)*: *AutoHotkey64.exe* from the folder *v2* (version 2.0 or later).
+4. Press *Convert*.
+
+The same from the command line (*cmd*), in the folder with the script:
+```
+"C:\Program Files\AutoHotkey\Compiler\Ahk2Exe.exe" /in ShiftFunctions.ahk /out ShiftFunctions.exe /base "C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe"
+```
+All necessary files, including example .ini files, are packed into the executable file, so all files of this repository should be in the folder during compilation.
 
 ## Branches and versions
 | Branch   | AutoHotkey | Content |
