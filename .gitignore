@@ -6,3 +6,4 @@ ErrorLog.txt
 .gitignore
 temp.md
 imageres_122.ico
+*.exe

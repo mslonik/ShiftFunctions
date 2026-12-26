@@ -1,10 +1,10 @@
 # Quick info
 
-Application name: **Shift Diacritic**.
+Application name: **Shift Functions**.
 
 Operating system: Microsoft Windows Ⓡ.
 
-Programming language: AutoHotkey (scripting language for RPA), version 1.1.x.
+Programming language: AutoHotkey (scripting language for RPA), version 1.1.x. This is the branch *v.1.1.x*; code for AutoHotkey v2 is in the branches *master* and *ahk-v2*.
 
 License: GNU GPL v3.x (GNU's Not Unix! General Public License).
 
@@ -211,7 +211,7 @@ Taking into consideration above statements I've prepared the following tactics:
 |:------------------- |:------------------:|:-------------------:|:----------------:|:-----------:|
 | dead key            |         /a         |          ą          |    Hotstrings    |             |
 | hotstring           |         a^         |          ą          |    Hotstrings    |             |
-| sticky key backward |      a/<Shift/>    |          ą          | Shift Diacritic  |      ☑      |
+| sticky key backward |      a/<Shift/>    |          ą          | Shift Functions  |      ☑      |
 | dead key            |         /a         |          ą          |    Hotstrings    |             |
 | double  tripple     |  aa                | ą                   |  Double Diacritic|             |
 
@@ -254,9 +254,9 @@ This tactics can be easily realized with use of [Hotstrings](https://github.com/
 
 <br /><br />
 
-## Sticky key backward (Shift Diacritic)
+## Sticky key backward (Shift Functions)
 
-The **Shift Diacritic** slightly modifies the tactics:
+The **Shift Functions** application slightly modifies the tactics:
 
 - primary keys are pressed as usual,
 - as secondary keys any **Shift** key can be used (R or L) as modifiers (sticky keys),
@@ -318,9 +318,9 @@ or any other AutoHotkey script.
 Any character modified by **ShiftFunctions** script is fed back (send back) to keyboard input buffer. Thanks to that modified characters (e.g. diacritic characters) can be part of AutoHotkey triggerstrings.
 
 ## Installation
-1. Download executable (.exe) or script (.ahk) **ShiftFunctions** to your hard drive. 
+1. Install [AutoHotkey](https://www.autohotkey.com/) version 1.1.34 or later (1.1.x) and download script **ShiftFunctions.ahk** to your hard drive. The executable file (.exe) is not stored in the repository for security reasons: its content cannot be reviewed. You can make it from the script with **Ahk2Exe** and the base file *Unicode 64-bit.bin*.
 2. Download any configuration (.ini) file.
-3. Run executable or script.
+3. Run the script.
 4. You will be asked to specify configuration (.ini) file.
 
 
