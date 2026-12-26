@@ -783,12 +783,14 @@ Test_AllShippedIniFiles()
 		File := T_Dir . "\" . A_LoopFileName
 		FileCopy, %A_LoopFileLongPath%, %File%	;work on a copy: missing parameters are written to the file
 		FileRead, Text, %File%
-		RegExReplace(Text, "`am)^(Shift)?BaseKey[ \t]*=[ \t]*\S", "", Keys)	;empty values are allowed, e.g. "q" in German1.ini
+		RegExReplace(Text, "`am)^(Shift)?Diacritic[ \t]*=[ \t]*\S", "", Keys)	;key may have no diacritic, e.g. "q" in German1.ini has no capital version
 		F_SetDefaults()
 		A_Args := [File]
 		F_Startup()
 		T_Eq(a_BaseKey.Length(), Keys, A_LoopFileName . " base keys")
 		T_Eq(a_Diacritic.Length(), Keys, A_LoopFileName . " diacritics")
+		for i, Text in o_TestSpy.Messages
+			T_Eq(InStr(Text, "Incomplete"), 0, A_LoopFileName . " message about incomplete section")
 		for i, Key in a_BaseKey
 			T_Eq(StrLen(Key), 1, A_LoopFileName . " length of base key no. " . i)
 		v_InputH.Stop()
@@ -807,6 +809,17 @@ Test_ReadIni_EmptyDiacriticIsSkipped()	;no. 18
 	T_Eq(a_BaseKey.Length() . a_Diacritic.Length(), "33", "number of diacritics")
 	T_Eq(T_IniValue(File, "ShiftBaseKey", "Diacritic2"), "", ".ini file is not changed")
 	T_Eq(o_TestSpy.Messages.Length(), 0, "no messages")
+}
+
+Test_ReadIni_DiacriticWithoutKey()
+{
+	global
+	local File := T_Ini("a.ini")
+	FileAppend, [Diacritic2]`nDiacritic={U+0040}`n, %File%, UTF-8-RAW
+	A_Args := [File]
+	F_Startup()
+	T_Eq(a_BaseKey.Length() . a_Diacritic.Length(), "22", "number of diacritics")
+	T_Has(o_TestSpy.Messages[1], "Incomplete section [Diacritic2]", "message")
 }
 
 Test_ReadIniParam()

@@ -4,7 +4,7 @@
  	Description: 	3 functions:
 				Shift: Diacritics, when Shift key is pressed and released after character which has diacritic representation, that letter is replaced with diacritic character.
 				Shift: Capital, when Shift is pressed and released before character, that character is replaced with capital character.
-				Shift: CapsLock, when Shift is pressed and release twice, CapsLock is toggled.
+				Shift: CapsLock, when Shift is pressed and released three times, CapsLock is toggled.
  	License:     	GNU GPL v.3
 	Notes:		Run this script as the first one, before any Hotstring definition (static or dynamic). Thanks to that the on InputHook stack the `ShiftFunction` will be the last one which processes any characters entered by user.
 				Save this file as UTF-8 with BOM.
@@ -24,7 +24,7 @@ SetWorkingDir, 	%A_ScriptDir%		; Ensures a consistent starting directory.
 ;Testing: Alt+Tab, , asdf Shift+Home, Ąsi
 
 ; - - - - - - - - - - - - - - - - Executable section, beginning - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AppVersion			:= "1.3.18"
+AppVersion			:= "1.3.19"
 ;@Ahk2Exe-Let 				U_AppVersion=%A_PriorLine~U)^(.+"){1}(.+)".*$~$2% ; Keep these lines together
 ;Overrides the custom EXE icon used for compilation
 ;@Ahk2Exe-SetCopyright 		GNU GPL 3.x
@@ -71,7 +71,8 @@ return
 :*:sfstop/::
 :*:sfquit/::
 :*:sfexit/::
-	TrayTip, % A_ScriptName, % "exits with code" . A_Space . "0", 5, 1	ExitApp, 0
+	F_TrayTip("exits with code" . A_Space . "0")
+	F_Exit(0)
 return
 
 :*:sfswitch/::
@@ -287,9 +288,7 @@ F_CheckDuplicates()	;Checks if second instance of script or executable isn't run
 	Process, Exist, ShiftFunctions.exe	
 	if (ErrorLevel != 0) and (ErrorLevel != PID)	;name of the process is returned in ErrorLevel variable if it is different than 0
 		IfExistSF_exe := true
-	Process, Exist, ShiftFunctions.ahk
-	if (ErrorLevel != 0) and (ErrorLevel != PID)	;name of the process is returned in ErrorLevel variable if it is different than 0
-		IfExistSF_ahk := true
+	IfExistSF_ahk := F_IsScriptRunning("ShiftFunctions.ahk")	;name of the process is AutoHotkey*.exe, so it cannot be found by "Process, Exist"
 
 	if (IfExistSF_exe) or (IfExistSF_ahk)
 	{
@@ -300,6 +299,20 @@ F_CheckDuplicates()	;Checks if second instance of script or executable isn't run
 	; OutputDebug, % "IfExistSF_exe:" . IfExistSF_exe . A_Space . "IfExistSF_ahk:" . IfExistSF_ahk . "`n"
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_IsScriptRunning(ScriptName)	;checks if not compiled script is running as another process. On purpose not assume-global because of the pseudo-array.
+{
+	DetectHiddenWindows, On	;main window of a script is hidden
+	WinGet, Window, List, ahk_class AutoHotkey
+	Loop, %Window%
+	{
+		WinGetTitle, Title, % "ahk_id" . Window%A_Index%
+		WinGet, WindowPID, PID, % "ahk_id" . Window%A_Index%
+		if (InStr(Title, "\" . ScriptName . " - AutoHotkey")) and (WindowPID != DllCall("GetCurrentProcessId"))
+			return true
+	}
+	return false
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_Save()
 {
 	global	;assume-globa mode of operation
@@ -663,7 +676,7 @@ F_About()
 
 	Shift: Capital, when Shift is pressed and released before character, that character is replaced with capital character.
 
-	Shift: CapsLock, when Shift is pressed and release twice, CapsLock is toggled.
+	Shift: CapsLock, when Shift is pressed and released three times, CapsLock is toggled.
 
 	License:     	GNU GPL v.3
 	Notes:		Run this script as the first one, before any Hotstring definition (static or dynamic). Save this file as UTF-8 with BOM. To cancel Shift behaviour press either Control, Esc or even Backspace.
@@ -1240,10 +1253,10 @@ F_AddDiacritic(Section, KeyParameter, DiacriticParameter)	;pair without values i
 		a_BaseKey.Push(Key)
 		a_Diacritic.Push(Diacritic)
 	}
-	else if (Key != "") or (Diacritic != "")
+	else if (Diacritic != "")	;key without diacritic is correct, it is just not used
 		F_MsgBox(c_MB_I_Exclamation, A_ScriptName, "Incomplete section" . A_Space . "[" . Section . "]" . A_Space . "of the file" . "`n"
 			. v_ConfigIni . "`n`n"
-			. "Both parameters are necessary:" . A_Space . KeyParameter . "," . A_Space . DiacriticParameter . "." . A_Space . "They will be ignored.")
+			. "Parameter" . A_Space . KeyParameter . A_Space . "is missing or has no value, so" . A_Space . DiacriticParameter . A_Space . "will be ignored.")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_Reload()
@@ -1269,19 +1282,19 @@ F_Read_IniParam(ByRef IniParam, IniFilename, Section, Parameter)
 
 	if (temp = "ERROR")
 	{
-		F_MsgBox(c_MB_I_Exclamation, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["information"]
-			, TransA["Problem with reading parameter"] . A_Space . Parameter . A_Space . TransA["from the file"] . "`n"
+		F_MsgBox(c_MB_I_Exclamation, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . "information"
+			, "Problem with reading parameter" . A_Space . Parameter . A_Space . "from the file" . "`n"
 			. IniFilename . "`n`n"
-			. TransA["ERROR was read"] . "`n"
-			. TransA["Parameter is missing within Config.ini or file is corrupted."])
+			. "ERROR was read" . "`n"
+			. "Parameter is missing within Config.ini or file is corrupted.")
 		return "ERROR"
 	}
 	if (temp = "")
 	{
-		F_MsgBox(c_MB_I_Exclamation, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["information"]
-			, TransA["Problem with reading parameter"] . A_Space . Parameter . A_Space . TransA["from the file"] . "`n"
+		F_MsgBox(c_MB_I_Exclamation, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . "information"
+			, "Problem with reading parameter" . A_Space . Parameter . A_Space . "from the file" . "`n"
 			. IniFilename . "`n`n"
-			. TransA["Parameter has no value."])
+			. "Parameter has no value.")
 		return ""
 	}	
 }
@@ -1297,21 +1310,21 @@ F_Validate_IniParam(ByRef IniParam, IniFilename, Section, Parameter)
 		IniWrite, % IniParam, % IniFilename, % Section, % Parameter
 		if (ErrorLevel)
 		{
-			F_MsgBox(c_MB_I_Exclamation, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["error"]
-				, TransA["Problem with writing parameter"] . A_Space . Parameter . A_Space . TransA["to the file"] . "`n"
+			F_MsgBox(c_MB_I_Exclamation, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . "error"
+				, "Problem with writing parameter" . A_Space . Parameter . A_Space . "to the file" . "`n"
 				. IniFilename . "`n`n"
-				. TransA["Non-existing or corrupted file."]
-				. TransA["The following default value"] . "`n`n"
+				. "Non-existing or corrupted file."
+				. "The following default value" . "`n`n"
 				. IniParam . "`n"
-				. TransA["will be used."])
+				. "will be used.")
 		}
 		else
-			F_MsgBox(c_MB_I_Info, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["information"]
-				, TransA["Default value of"] . A_Space . Parameter . A_Space . TransA["was written to the file"] . "`n"
+			F_MsgBox(c_MB_I_AsteriskInfo, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . "information"
+				, "Default value of" . A_Space . Parameter . A_Space . "was written to the file" . "`n"
 				. IniFilename . "`n`n"
-				. TransA["The following default value"] . "`n`n"
+				. "The following default value" . "`n`n"
 				. IniParam . "`n"
-				. TransA["will be used."])
+				. "will be used.")
 	}
 }	
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

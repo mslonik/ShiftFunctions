@@ -348,7 +348,9 @@ By left click on any of the following options it is possible to toggle them (ENA
 ### Command line
 - -scdisable to disable function **Shift Capital**;
 - -sddisable to disable function **Shift Diacritics**;
-- -scdisable to disable function **ShiftCapslock**.
+- -sldisable to disable function **Shift CapsLock**.
+
+Command line switches are more important than settings from the configuration (.ini) file.
 
 For example in order to run **ShiftFunctions.exe** with *-scdisable*:
 1. Prepare shortcut (.lnk extension) file. 
@@ -374,6 +376,10 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 - To cancel / reset last Shift memory press immediately both Shift keys (Left Shift + Right Shift, \<LS D\> + \<RS D\>, \<LS U\> + \<RS U\>).
 * You can also specify configuration file (.ini) as command line parameter.
 * It is strongly recommended to run this application on operating system startup.
+
+## Tests
+- *SH_UnitTests.ahk*: automatic unit tests. Double click it to run all of them; no key is really pressed. They should be run after each change of *ShiftFunctions.ahk*.
+- *TESTS.md*: list of tests to be done manually, with real keyboard.
 
 ## Future
 - In future the same code could be used to run sticky keys with other modifiers (Alt, Windows, Control).
