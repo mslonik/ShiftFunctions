@@ -318,11 +318,21 @@ or any other AutoHotkey script.
 Any character modified by **ShiftFunctions** script is fed back (send back) to keyboard input buffer. Thanks to that modified characters (e.g. diacritic characters) can be part of AutoHotkey triggerstrings.
 
 ## Installation
-1. Download executable (.exe) or script (.ahk) **ShiftFunctions** to your hard drive. 
-2. Download any configuration (.ini) file.
-3. Run executable or script.
-4. You will be asked to specify configuration (.ini) file.
+1. Install [AutoHotkey](https://www.autohotkey.com/) version 2.0 or later.
+2. Download this repository: button *Code* → *Download ZIP*, or `git clone`. Keep *ShiftFunctions.ahk* and *ShiftFunctions_Gui.ahk* in the same folder.
+3. Run *ShiftFunctions.ahk*.
+4. You will be asked to choose a configuration (.ini) file. If there is none, you can create it in the [configuration window](#configuration-window).
 
+### Executable file
+The executable file (*ShiftFunctions.exe*) is not a part of this repository. If you need it, e.g. for a computer without AutoHotkey, create it from *ShiftFunctions.ahk* with **Ahk2Exe** (it can be installed from *AutoHotkey Dash* → *Compile*) and choose *AutoHotkey64.exe* version 2 as the base file. The icon file *imageres_122.ico* is not included: use any other icon under this name or remove the line `;@Ahk2Exe-SetMainIcon` from *ShiftFunctions.ahk*.
+
+## Branches and versions
+| Branch   | AutoHotkey | Content |
+| :------- | :--------: | :------ |
+| *master* | 2.0+       | Released version. Recommended for users. |
+| *ahk-v2* | 2.0+       | Development: new functions are prepared and tested here, then moved to *master*. |
+
+The last version for AutoHotkey 1.1 has no branch of its own. It is available under the tag [v1.3.19](https://github.com/mslonik/ShiftDiacritic/tree/v1.3.19). Each release has its tag, e.g. *v2.0.1*.
 
 ## Application control
 The are available the following ways to control **ShiftFunctions** behavior, enabling / disabling :
@@ -339,14 +349,31 @@ Right click on **ShiftFunctions** icon:
 ![](/attachments/Pastedimage20230111230320.png)
 
 The following options are available:
-![](attachments/Pastedimage20230111231308.png)
-By left click on any of the following options it is possible to toggle them (ENABLED ↔ DISABLED):
-- function Shift Capital,
-- function Shift Diacritics,
-- function Shift CapsLock.
+
+![Tray menu](attachments/TrayMenu.png)
+
+- *status* and *function Shift Capital*, *Shift Diacritics*, *Shift CapsLock*: left click toggles them (ENABLED ↔ DISABLED). Status is related to the entire application.
+- *Input (MinSendLevel) value*, *Output (SendLevel) value*: cooperation with other AutoHotkey scripts. Input has to be higher than output.
+- *loaded .ini file*: name of the file in use; left click to choose another one.
+- *Configuration…*: opens the [configuration window](#configuration-window).
+- *Hotstrings*: list of [hotstrings](#hotstrings).
+- *Save configuration to current .ini file*: saves which functions are enabled now.
+- The remaining options are standard ones of AutoHotkey. Some of them are not displayed by the executable file.
 
 ### Configuration window
 Choose *Configuration…* from the tray menu or enter the hotstring *sfconfig/*. The window creates and changes configuration (.ini) files, so it is not necessary to edit them in a text editor. If there is no .ini file when the application is started, you are asked whether to open this window. If you answer *No*, **ShiftFunctions.exe** unpacks its example .ini files and you can choose one of them. Existing .ini files are never deleted or replaced on start, and examples are not added to them.
+
+![Configuration window](attachments/ConfigurationWindow.png)
+
+The picture shows the content of *Polish.ini*:
+1. **Configuration file**: name of the edited file. *Open…* another one or prepare a *New…* one.
+2. **Functions enabled at start**: the entire application and each of its three functions.
+3. **Cooperation with other scripts**: output and input level, with information whether they are correct.
+4. **Diacritics**: list of all letters. The fields below show the selected one: key *a* and *Shift after* it gives *ą*; *Shift before* it gives *A* and then *Shift after* gives *Ą*. The line at the bottom explains what is entered or what is wrong.
+
+Button *…* opens the window with characters, here for the key *a*:
+
+![Window with characters](attachments/ChooseCharacter.png)
 
 Everything can be done with keyboard only or with keyboard and mouse:
 - *Tab* and *Alt* + underlined letter: go to a field or press a button; *Esc*: cancel.
@@ -379,7 +406,8 @@ You can also specify configuration file (.ini) as command line parameter.
 
 ### Hotstrings
 List of available hotstrings (like shortcuts, but without keyboard modifiers) left click on system tray, next right click icon of **ShiftFunctions** and finally left click on *Hotstrings*:
-![](attachments/Pastedimage20230111233414.png)
+
+![Hotstrings](attachments/Hotstrings.png)
 
 ## Remarks
 - To cancel / reset last Shift memory press immediately both Shift keys (Left Shift + Right Shift, \<LS D\> + \<RS D\>, \<LS U\> + \<RS U\>).
@@ -394,7 +422,6 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 ## Future
 - In future the same code could be used to run sticky keys with other modifiers (Alt, Windows, Control).
 - Add description of .ini file.
-- Add empty .ini file for sake of example if script is run without any .ini file.
 
 ## Change log
 
