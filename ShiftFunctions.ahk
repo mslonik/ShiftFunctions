@@ -136,12 +136,7 @@ F_SetDefaults()	;default values of all global variables; called also by SH_UnitT
 	global	;assume-global mode of operation
 
 	v_Char 			:= ""	;global variable, character pressed (main area of keyboard)
-,	f_Char			:= false	;global flag, set when printable character was pressed down (and not yet released).
-,	f_AChar			:= false	;global flag, set when artificial (hook) key is pressed down (and not yet released).
 ,	f_SPA 			:= false	;global flag, set when any Shift key (left or right) was Pressed Alone.
-,	f_ShiftDown		:= false	;global flag, set by F_OKD when any Shift key is pressed
-,	f_ControlPressed	:= false	;global flag, set when any Control key (left or right) was pressed.
-,	f_AltPressed		:= false	;global flag, set when any Alt key (left or right) was pressed.
 ,	f_WinPressed		:= false	;global flag, set when any Windows key (left or right) was pressed.
 ,	f_AOK_Down		:= false	;global flag AOK = Any Other Key
 ,	f_ShiftFunctions	:= true	;global flag, state of InputHook
@@ -150,7 +145,6 @@ F_SetDefaults()	;default values of all global variables; called also by SH_UnitT
 ,	f_CapsLock		:= true	;global flag: enable / disable function Shift CapsLock
 ,	c_MB_I_AsteriskInfo	:= 64	;global constant: used for MessageBox functions to show Info icon with single sound
 ,	c_MB_I_Exclamation	:= 48	;global constant: MsgBox icon
-,	c_MB_B_YesNo		:= 4		;global constant: MsgBox button, Yes / No
 ,	a_BaseKey 		:= []	;global array: ordinary letters and capital ordinary letters
 ,	a_Diacritic		:= []	;global array: diacritic letters and capital diacritic letters
 ,	v_InputH			:= ""	;global object, InputHook
@@ -158,19 +152,15 @@ F_SetDefaults()	;default values of all global variables; called also by SH_UnitT
 ,	o_MenuSendLevel	:= ""	;global object, submenu of Tray menu
 ,	o_MenuMinSendLevel	:= ""	;global object, submenu of Tray menu
 ,	v_ConfigIni		:= ""	;global variable, stores filename of current Config.ini, e.g. Polish.ini.
-,	v_Undo			:= ""	;global variable, stores last character pressed by user before F_Diacritic or F_SendCapital were in action
 ,	v_CLCounter 		:= 0		;global variable, CapsLock counter
 ,	c_CLReset			:= 0		;global constant: CapsLock counter reset 
 ,	c_OutputSL		:= 1		;global constant: value for SendLevel, which is feedback for other scripts
-,	c_NominalSL		:= 0		;global constant: nominal / default value for SendLevel
 ,	f_LShift			:= false	;global flag, set when Left Shift is pressed down
 ,	f_RShift			:= false	;global flag, set when Right Shift is pressed down
 ,	c_InputSL			:= 2		;global constant: default value for InputHook (MinSendLevel)
-,	f_SDCD			:= false	;global flag: Shift (S) is down (D) and Character (C) is down (D)
 ,	v_WhatWasDown		:= ""	;global variable, name of key which was pressed down
 ,	f_WasReset		:= false	;global flag: Shift key memory reset (to reset v_CLCounter)
 ,	f_ShiftTimeout		:= false	;global flag: timer is running
-,	c_Buffer			:= {}	;global character object buffer
 ,	v_SleepValue		:= 0		;global value for sleep in F_OCD
 ,	c_TimeDS			:= 100	;global time to elapse before double shift in miliseconds
 ,	f_IfCapsLock		:= F_IsCapsLockOn()	;global toggle state of CapsLock 
@@ -399,31 +389,24 @@ F_sfendis(WhatToDo)
 	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is" . A_Space . (WhatToDo ? "ENABLED" : "DISABLED") . ".")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_sfparamToggle(ItemName, ItemPos, *)
+F_sfparamToggle(ItemName, ItemPos, *)	;Tray menu, positions 3, 4 and 5
 {
-	global	;assume-globa mode of operation
+	global	;assume-global mode of operation
+	local	FunctionName	:= ["Capital", "Diacritics", "CapsLock"][ItemPos - 2]
+		,	Status		:= !f_%FunctionName%
 
-	Switch ItemPos
-	{
-		Case 3:
-			f_Capital := !f_Capital
-			if (f_Capital)	;function can work only if InputHook is running
-				F_SetOverallStatus(true)
-			F_MenuRefresh()
-			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "Capital" . ":"  . A_Tab . (f_Capital ? "ENABLED" : "DISABLED"))
-		Case 4:
-			f_Diacritics := !f_Diacritics
-			if (f_Diacritics)	;function can work only if InputHook is running
-				F_SetOverallStatus(true)
-			F_MenuRefresh()
-			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "Diacritics" . ":"  . A_Tab . (f_Diacritics ? "ENABLED" : "DISABLED"))
-		Case 5:
-			f_CapsLock := !f_CapsLock
-			if (f_CapsLock)	;function can work only if InputHook is running
-				F_SetOverallStatus(true)
-			F_MenuRefresh()
-			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "CapsLock" . ":"  . A_Tab . (f_CapsLock ? "ENABLED" : "DISABLED"))
-	}
+	F_SetFunction("f_" . FunctionName, Status)
+	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . FunctionName . ":"  . A_Tab . (Status ? "ENABLED" : "DISABLED"))
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_SetFunction(WhichVariable, Status)
+{
+	global	;assume-global mode of operation
+
+	%WhichVariable% := Status
+	if (Status)	;function can work only if InputHook is running
+		F_SetOverallStatus(true)
+	F_MenuRefresh()
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_sfparamToggleH(WhichVariable, FunctionName)
@@ -437,10 +420,7 @@ F_sfparamendis(WhatNext, WhichVariable, FunctionName)
 {
 	global	;assume-globa mode of operation
 
-	%WhichVariable% := WhatNext
-	if (WhatNext)	;function can work only if InputHook is running
-		F_SetOverallStatus(true)
-	F_MenuRefresh()
+	F_SetFunction(WhichVariable, WhatNext)
 	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, FunctionName . A_Space . "is" . A_Space . (%WhichVariable% ? "ENABLED" : "DISABLED"))
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -465,65 +445,6 @@ F_Toggle(*)
 	F_SetOverallStatus(f_ShiftFunctions)
 	F_MenuRefresh()
 	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is" . A_Space . (f_ShiftFunctions ? "ENABLED" : "DISABLED") . ".")
-}
-; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_SendCapital()
-; F_SendCapital(ByRef v_Char)
-{
-	global	;assume-global mode of operation
-	; OutputDebug, % A_ThisFunc . A_Space . "B" . A_Space . "v_Char:" . v_Char . "`n"
-	Switch v_Char, false
-	{
-		Case "``":
-			F_SendText("~")
-		Case "1":
-			F_SendText("{!}")
-		Case "2":
-			F_SendText("@")
-		Case "3":
-			F_SendText("{#}")
-		Case "4":
-			F_SendText("$")
-		Case "5":
-			F_SendText("%")
-		Case "6":
-			F_SendText("{^}")
-		Case "7":
-			F_SendText("&")
-		Case "8":
-			F_SendText("*")
-		Case "9":
-			F_SendText("(")
-		Case "0":
-			F_SendText(")")
-		Case "-":
-			F_SendText("_")
-		Case "=":
-			F_SendText("{+}")
-		Case "[":
-			F_SendText("{{}")	;alternative: SendRaw, `b{
-		Case "]":
-			F_SendText("{}}")	;alternative: SendRaw, `b}
-		Case "\":
-			F_SendText("|")
-		Case ";":
-			F_SendText(":")
-		Case "'":
-			F_SendText('"')
-		Case ",":
-			F_SendText("<")
-		Case ".":
-			F_SendText(">")
-		Case "/":
-			F_SendText("?")
-		Default:
-			; OutputDebug, % "v_Char:" . v_Char . "|" . "`n"
-			v_Char := Format("{:U}", v_Char)
-			F_SendText(v_Char)
-	}
-	F_FlagReset()
-	v_CLCounter 	:= c_CLReset
-	; OutputDebug, % A_ThisFunc . A_Space . "v_Char:" . v_Char .  "E" . "`n"
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_MenuTray()
@@ -669,9 +590,6 @@ F_About(*)
 		. "Notes:" . A_Tab . A_Tab . "Run this script as the first one, before any Hotstring definition (static or dynamic). Save this file as UTF-8 with BOM. To cancel Shift behaviour press either Control, Esc or even Backspace.")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_Empty()	;dummy function useful for test purposes
-{}
-; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_InitiateInputHook()	;why InputHook: to process triggerstring tips.
 {
 	global	;assume-global mode of operation
@@ -748,12 +666,8 @@ F_OKD(ih, VK, SC)	;On Key Down. This function is run as the first one. If charac
 			f_RShift		:= true
 			F_CheckIfTimeElapsed(c_TimeDS)	;by default: 100 ms
 			; OutputDebug, % "f_RShift:" . f_RShift . "`n"
-		Case "LControl", "RControl":
-			f_ControlPressed 	:= true
-		,	f_AOK_Down		:= true	;Any Other Key	
-		Case "LAlt", "RAlt":
-			f_AltPressed 		:= true
-		,	f_AOK_Down		:= true	;Any Other Key	
+		Case "LControl", "RControl", "LAlt", "RAlt":
+			f_AOK_Down		:= true	;Any Other Key	
 		Case "LWin", "RWin":
 			f_WinPressed 		:= true
 		,	f_AOK_Down		:= true	;Any Other Key
@@ -764,10 +678,6 @@ F_OKD(ih, VK, SC)	;On Key Down. This function is run as the first one. If charac
 		Case "CapsLock":
 			f_IfCapsLock	:= !F_IsCapsLockOn()	;if CapsLock toggle state is changed. It's unclear to me why I must logically inverse it, opposite to what I've found in documentation.
 			; OutputDebug, % "f_IfCapsLock:" . f_IfCapsLock . "`n" 
-		Default:
-			f_Char 		:= true
-		,	f_ShiftDown 	:= false
-		,	f_ShiftUp		:= false	
 	}
 	; OutputDebug, % A_ThisFunc . A_Space . v_WhatWasDown . A_Space . "E" . "`n"
 	Critical("Off")
@@ -777,160 +687,39 @@ F_OCD(ih, Char)	;On Character Down; this function can interrupt "On Key Down"
 {	;This function detects only "characters" according to AutoHotkey rules, no: modifiers (Shifts, Controls, Alts, Windows), function keys, Backspace, PgUp, PgDn, Ins, Home, Del, End ; yes: Esc, Space, Enter, Tab and all aphanumeric keys. How keyboard works: some keys have two layer meaning, where Shift is used to call another character from another layer. Example: basic layer 3, shift layer #. Another example: Ins and Shift+Ins do not produce character, but act differently; Shift + Ins must be preserved.
 	global	;assume-global mode of operation
 	Critical("On")
-	local 	f_IfShiftDown	:= GetKeyState("Shift","P")		;if <shift> is down physically
-		,	f_IfCapsLock	:= F_IsCapsLockOn()	;if CapsLock is "on"
+	local 	IsShiftDown	:= GetKeyState("Shift","P") or f_LShift or f_RShift	;Shift is down physically or it was detected by previous function (F_OKD)
+		,	IsShiftTapped	:= (!IsShiftDown) and (f_SPA) and (f_Capital)		;SPA = Shift Pressed Alone; if function Shift Capital is disabled, it has no meaning
+		,	IsCapsLock	:= F_IsCapsLockOn()
 
-	if (f_RShift) or (f_LShift) ;if previous function (F_OKD) detected pressed shift (left or right)  
-		f_IfShiftDown	:= true
 	Sleep(v_SleepValue)	; sleep is always required after GetKeyState if there is more than one script running which touches keyboard hooks.
 	v_Char := Char	;local variable to global variable
-	; OutputDebug, % A_ThisFunc . A_Space . "v_Char:" . v_Char . "`n"
-
-	if (f_IfCapsLock)	;if CapsLock is "on"
-	{
+	if (IsCapsLock)
 		SetStoreCapsLockMode(false)	;This is the only way which I know to stop CapsLock LED stop flashing on time of writing capital letters. 
-		if (IsAlpha(v_Char))	;alphabetic character
-		{
-			if (!f_IfShiftDown) and (!f_SPA or !f_Capital)	;SPA = Shift Pressed Alone; if function Shift Capital is disabled, Shift Pressed Alone has no meaning; if CapsLock is on and shift is not pressed before or is not pressed currently.
-			{
-				F_CapitalUnicode()	;trick: because "SetStoreCapsLockMode" influences Send (small letters are inverted), the Unicode characters are sended out. 
-				Critical("Off")
-				return
-			}	
 
-			if (f_IfShiftDown)	;if Shift is pressed down 
-			{
-				F_SmallUnicode()	;trick: because "SetStoreCapsLockMode" influences Send (small letters are inverted), the Unicode characters are sended out. 
-				Critical("Off")
-				return
-			}	
-
-			if (f_Capital) 
-				and (f_SPA)	;SPA = Shift Pressed Alone
-			{
-				F_SmallUnicode()	;trick: because "SetStoreCapsLockMode" influences Send (small letters are inverted), the Unicode characters are sended out. 
-				f_SPA := false
-				Critical("Off")
-				return
-			}
-		}
-		else	;not alphabetic character
-		{
-			F_SendNotAlphaChar(f_IfShiftDown)
-			Critical("Off")
-			return
-		}	
-		
-	}
-	else	;CapsLock is off
+	if (!IsAlpha(v_Char))
+		F_SendNotAlphaChar(IsShiftDown)
+	else
 	{
-		; OutputDebug, % "CapsLock is off" . "`n"
-		if (IsAlpha(v_Char))
+		if (IsCapsLock)	;Shift reverses CapsLock. Trick: because "SetStoreCapsLockMode" influences Send (small letters are inverted), the Unicode characters are sended out.
+			F_SendUnicode(!(IsShiftDown or IsShiftTapped))
+		else
+			F_SendText((IsShiftDown or IsShiftTapped ? "+" : "") . v_Char)
+
+		if (IsShiftTapped)
 		{
-			if (!f_IfShiftDown) and (!f_SPA or !f_Capital)	;SPA = Shift Pressed Alone; if function Shift Capital is disabled, Shift Pressed Alone has no meaning
-			{
-				F_SendText(v_Char)
-				; OutputDebug, % "(!f_IfShiftDown) and (!f_SPA):" . v_Char . "`n"
-				Critical("Off")
-				return
-			}	
-			if (f_IfShiftDown)	;logic must be reversed if Shift key is pressed.
-			{
-				F_SendText("+" . v_Char)
-				; OutputDebug, % "f_IfShiftDown:" . v_Char . "`n"
-				Critical("Off")
-				return
-			}	
-			if (f_Capital) 
-				and (f_SPA)	;SPA = Shift Pressed Alone
-			{
-				F_SendText("+" . v_Char)
-				f_SPA := false
-			,	v_Char := Format("{:U}", v_Char)	;convert v_Char to capital letter
-				; OutputDebug, % "f_Capital:" . v_Char . "`n"
-				Critical("Off")
-				return
-			}
-		}	
-		else	;not alphabetic character
-		{
-			F_SendNotAlphaChar(f_IfShiftDown)
-			Critical("Off")
-			return
-		}	  
+			f_SPA := false
+			if (!IsCapsLock)
+				v_Char := StrUpper(v_Char)	;the same letter which was sent, it can be changed into diacritic
+		}
 	}
-	; OutputDebug, % A_ThisFunc . A_Space . v_Char . A_Space . "E" . "`n"
 	Critical("Off")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_SmallUnicode()
+F_SendUnicode(IsCapital)	;send letter v_Char as Unicode character; this way it does not depend on CapsLock and its LED does not blink
 {
 	global	;assume-global mode of operation
 
-	Switch v_Char, false				;This is the only way which I know to get rid of blinking CapsLock
-	{	;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
-		Case "A":	F_SendText("{U+0061}")	;a
-		Case "B":	F_SendText("{U+0062}")	;b
-		Case "C":	F_SendText("{U+0063}")	;c
-		Case "D":	F_SendText("{U+0064}")	;d
-		Case "E":	F_SendText("{U+0065}")	;e
-		Case "F":	F_SendText("{U+0066}")	;f
-		Case "G":	F_SendText("{U+0067}")	;g
-		Case "H":	F_SendText("{U+0068}")	;h
-		Case "I":	F_SendText("{U+0069}")	;i
-		Case "J":	F_SendText("{U+006a}")	;j
-		Case "K":	F_SendText("{U+006b}")	;k
-		Case "L":	F_SendText("{U+006c}")	;l
-		Case "M":	F_SendText("{U+006d}")	;m
-		Case "N":	F_SendText("{U+006e}")	;n
-		Case "O":	F_SendText("{U+006f}")	;o
-		Case "P":	F_SendText("{U+0070}")	;p
-		Case "Q":	F_SendText("{U+0071}")	;q
-		Case "R":	F_SendText("{U+0072}")	;r
-		Case "S":	F_SendText("{U+0073}")	;s
-		Case "T":	F_SendText("{U+0074}")	;t
-		Case "U":	F_SendText("{U+0075}")	;u
-		Case "V":	F_SendText("{U+0076}")	;v
-		Case "W":	F_SendText("{U+0077}")	;w
-		Case "X":	F_SendText("{U+0078}")	;x
-		Case "Y":	F_SendText("{U+0079}")	;y
-		Case "Z":	F_SendText("{U+007a}")	;z
-	}
-}
-; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_CapitalUnicode()
-{
-	global	;assume-global mode of operation
-
-	Switch v_Char, false				;This is the only way which I know to get rid of blinking CapsLock
-	{	;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
-		Case "A":	F_SendText("{U+0041}")	;A
-		Case "B":	F_SendText("{U+0042}")	;B
-		Case "C":	F_SendText("{U+0043}")	;C
-		Case "D":	F_SendText("{U+0044}")	;D
-		Case "E":	F_SendText("{U+0045}")	;E
-		Case "F":	F_SendText("{U+0046}")	;F
-		Case "G":	F_SendText("{U+0047}")	;G
-		Case "H":	F_SendText("{U+0048}")	;H
-		Case "I":	F_SendText("{U+0049}")	;I
-		Case "J":	F_SendText("{U+004a}")	;J
-		Case "K":	F_SendText("{U+004b}")	;K
-		Case "L":	F_SendText("{U+004c}")	;L
-		Case "M":	F_SendText("{U+004d}")	;M
-		Case "N":	F_SendText("{U+004e}")	;N
-		Case "O":	F_SendText("{U+004f}")	;O
-		Case "P":	F_SendText("{U+0050}")	;P
-		Case "Q":	F_SendText("{U+0051}")	;Q
-		Case "R":	F_SendText("{U+0052}")	;R
-		Case "S":	F_SendText("{U+0053}")	;S
-		Case "T":	F_SendText("{U+0054}")	;T
-		Case "U":	F_SendText("{U+0055}")	;U
-		Case "V":	F_SendText("{U+0056}")	;V
-		Case "W":	F_SendText("{U+0057}")	;W
-		Case "X":	F_SendText("{U+0058}")	;X
-		Case "Y":	F_SendText("{U+0059}")	;Y
-		Case "Z":	F_SendText("{U+005a}")	;Z
-	}
+	F_SendText(Format("{{}U+{:04x}{}}", Ord(IsCapital ? StrUpper(v_Char) : StrLower(v_Char))))
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_SendNotAlphaChar(f_IfShiftDown)
@@ -1006,7 +795,7 @@ F_OKU(ih, VK, SC)	;On Key Up
 
 	if (f_CapsLock)
 		and (f_SPA)	;Shift key (left or right) was Pressed Alone.
-			F_CountShiftTaps(WhatWasUp)
+			F_CountShiftTaps()
 	
 	if (WhatWasUp = "LControl") or (WhatWasUp =  "RControl")
 		or (WhatWasUp = "LAlt") or (WhatWasUp = "RAlt")
@@ -1023,50 +812,25 @@ F_OKU(ih, VK, SC)	;On Key Up
 F_FlagReset()
 {
 	global	;assume-global mode of operation
-	f_Char			:= false
-,	f_ControlPressed 	:= false
-,	f_SPA			:= false
+	f_SPA			:= false
 ,	f_RShift 			:= false
 ,	f_LShift 			:= false
 ,	f_WinPressed 		:= false
-,	f_AltPressed 		:= false
 ,	f_AOK_Down		:= false
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_CountShiftTaps(WhatWasUp)
+F_CountShiftTaps()	;called when Shift was pressed alone and released
 {
 	global	;assume-global mode of operation
 	local	CLLimit 	:= 3
-		,	CapsLockState := false
-	; OutputDebug, % A_ThisFunc .  "`n"
-	if (WhatWasUp = "LShift") or (WhatWasUp = "RShift")
-	{
-		if (WhatWasUp = "LShift") and (f_RShift)	;concurrent pressing of both shifts is not recorder as single shift press
-			return
-		if (WhatWasUp = "RShift") and (f_LShift)
-			return
-		v_CLCounter++
-	}
-	else
-	{
-		v_CLCounter := c_CLReset
+
+	if (f_LShift) or (f_RShift)	;the other Shift is still down; concurrent pressing of both shifts is not recorded as single shift press
 		return
-	}
-	; OutputDebug, % "CLCounter:" . A_Space . v_CLCounter . "`n"
+	v_CLCounter++
 	if (v_CLCounter = CLLimit)
 	{
-		if (f_IfCapsLock)
-		{
-			F_SetCapsLock(false)
-			f_IfCapsLock := false
-		}
-		else
-		{
-			F_SetCapsLock(true)
-			f_IfCapsLock := true
-		}	
-		; SetCapsLockState, % !GetKeyState("CapsLock", "T") 
-		; Sleep, % v_SleepValue		;sleep is required by function GetKeyState to correctly update: "Systems with unusual keyboard drivers might be slow to update the state of their keys". Surprisingly 1 ms seems to be ok.
+		f_IfCapsLock := !f_IfCapsLock
+		F_SetCapsLock(f_IfCapsLock)
 		F_Sound("*48")		;standard system sound, exclamation
 		v_CLCounter	:= c_CLReset
 	,	f_SPA 		:= false	;Shift Pressed Alone
@@ -1074,7 +838,6 @@ F_CountShiftTaps(WhatWasUp)
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_SendDiacritic()
-; F_SendDiacritic(ByRef v_Char)
 {
 	global	;assume-global mode of operation
 	; OutputDebug, % A_ThisFunc . A_Space . "v_Char:" . v_Char . A_Space . "B" . "`n"
@@ -1086,8 +849,7 @@ F_SendDiacritic()
 		{
 			F_SendText("{BS}" . a_Diacritic[index])
 			; F_DiacriticOutput(a_Diacritic[index])
-			v_Undo 	:= v_Char
-		,	f_SPA 	:= false	;Shift Pressed Alone
+			f_SPA 	:= false	;Shift Pressed Alone
 		,	v_Char 	:= ""
 			; OutputDebug, % A_ThisFunc . A_Space . "a_Diacritic[index]:" . a_Diacritic[index] . A_Space . "E" . "`n"
 			break

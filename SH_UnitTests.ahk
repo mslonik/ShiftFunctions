@@ -335,8 +335,8 @@ Test_CapitalUnicode_AllLetters()
 	local Expected := ""
 	Loop 26
 	{
-		v_Char := Chr(96 + A_Index)	;small letters on purpose: Switch must ignore case
-		F_CapitalUnicode()
+		v_Char := Chr(96 + A_Index)	
+		F_SendUnicode(true)
 		Expected .= Format("{{}U+{:04x}{}}", 64 + A_Index)
 	}
 	T_Eq(o_TestSpy.Sent, Expected, "A-Z")
@@ -349,7 +349,7 @@ Test_SmallUnicode_AllLetters()
 	Loop 26
 	{
 		v_Char := Chr(96 + A_Index)
-		F_SmallUnicode()
+		F_SendUnicode(false)
 		Expected .= Format("{{}U+{:04x}{}}", 96 + A_Index)
 	}
 	T_Eq(o_TestSpy.Sent, Expected, "a-z")
@@ -441,7 +441,6 @@ Test_Diacritic_Small()
 	T_Tap("LShift")
 	T_Eq(o_TestSpy.Sent, "a{BS}{U+0105}", "sent")
 	T_Eq(v_Char, "", "v_Char is cleared")
-	T_Eq(v_Undo, "a", "v_Undo")
 }
 
 Test_Diacritic_Capital()
@@ -543,9 +542,9 @@ Test_WinFlag_ClearedOnRelease()	;plan no. 4
 Test_FlagReset()
 {
 	global
-	f_Char := f_ControlPressed := f_SPA := f_RShift := f_LShift := f_WinPressed := f_AltPressed := f_AOK_Down := true
+	f_SPA := f_RShift := f_LShift := f_WinPressed := f_AOK_Down := true
 	F_FlagReset()
-	T_Eq(f_Char + f_ControlPressed + f_SPA + f_RShift + f_LShift + f_WinPressed + f_AltPressed + f_AOK_Down, 0, "sum of flags")
+	T_Eq(f_SPA + f_RShift + f_LShift + f_WinPressed + f_AOK_Down, 0, "sum of flags")
 }
 
 Test_BothShifts_ResetMemory()
@@ -630,20 +629,6 @@ Test_CapsLock_Key()	;state is read before it is changed by the system
 	global
 	T_Down("CapsLock")
 	T_Eq(f_IfCapsLock, 1, "f_IfCapsLock")
-}
-
-; - - - - - - - - - - - - - - F_SendCapital - - - - - - - - - - - - - -
-Test_Capital_AllCharacters()
-{
-	global
-	local i, Pair
-	for i, Pair in [["``","~"],["1","{!}"],["2","@"],["3","{#}"],["4","$"],["5","%"],["6","{^}"],["7","&"],["8","*"],["9","("],["0",")"],["-","_"],["=","{+}"],["[","{{}"],["]","{}}"],["\","|"],[";",":"],["'",'"'],[",","<"],[".",">"],["/","?"],["a","A"]]
-	{
-		o_TestSpy.Sent := ""
-		v_Char := Pair[1]
-		F_SendCapital()
-		T_Eq(o_TestSpy.Sent, Pair[2], Pair[1])
-	}
 }
 
 ; - - - - - - - - - - - - - - START-UP AND CONFIGURATION - - - - - - - - - - - - - -
