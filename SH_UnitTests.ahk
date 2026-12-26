@@ -76,7 +76,7 @@ T_RunAll()
 	local Source, Pos := 1, M, Name, Start, Passed := 0, Failed := 0, Report := "", i, Line, e
 
 	FileRead, Source, %A_ScriptFullPath%
-	while (Pos := RegExMatch(Source, "Om)^(Test_\w+)\(\)", M, Pos))
+	while (Pos := RegExMatch(Source, "O`am)^(Test_\w+)\(\)", M, Pos))
 	{
 		Pos += M.Len(0)
 		Name := M[1]
@@ -102,6 +102,11 @@ T_RunAll()
 			for i, Line in T_Failures
 				Report .= "         " . Line . "`n"
 		}
+	}
+	if (Passed + Failed = 0)
+	{
+		Failed := 1
+		Report .= "FAIL  no tests were found in this file`n"
 	}
 	FileRemoveDir, %T_Dir%, 1
 	Report .= "`nPassed: " . Passed . ", failed: " . Failed . "`n"
