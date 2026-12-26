@@ -351,7 +351,7 @@ All necessary files, including example .ini files, are packed into the executabl
 | *ahk-v2* | 2.0+       | Code for AutoHotkey v2: new functions are prepared and tested here, then moved to *master*. |
 | *v.1.1.x* | 1.1.34+   | Code for AutoHotkey 1.1, starting from version 1.3.19. No new functions, only corrections if they are necessary. |
 
-Each release has its tag, e.g. [v2.1.0](https://github.com/mslonik/ShiftDiacritic/tree/v2.1.0) or [v1.3.19](https://github.com/mslonik/ShiftDiacritic/tree/v1.3.19), the last release for AutoHotkey 1.1.
+Each release has its tag, e.g. [v2.1.0](https://github.com/mslonik/ShiftFunctions/tree/v2.1.0) or [v1.3.19](https://github.com/mslonik/ShiftFunctions/tree/v1.3.19), the last release for AutoHotkey 1.1.
 
 ## Application control
 The are available the following ways to control **ShiftFunctions** behavior, enabling / disabling :
