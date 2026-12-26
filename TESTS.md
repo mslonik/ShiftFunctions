@@ -30,4 +30,5 @@ Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* (all tests
 | 22 | German1.ini with German layout: type `#`, `+` | `#+` | | |
 | 23 | Tray menu: click the status (all DISABLED), `sfsave/`, Reload from the Tray menu, then click one function | After restart all are DISABLED; after the click this function and the status are ENABLED and it works | | |
 | 24 | `sfhelp/`, `sfenable/`, `sfstatus/`: close each window with Enter, then with Space; type in Notepad again | Windows are closed, typing works as before | | |
-| 25 | Everyday work for one day, together with Hotstrings application | No problems | | |
+| 25 | Tap Shift 3 times (CapsLock on); type `a`, tap Shift; type Space, tap Shift, type `a`, tap Shift; tap Shift 3 times | `Ą ą` | | |
+| 26 | Everyday work for one day, together with Hotstrings application | No problems | | |

@@ -453,6 +453,23 @@ Test_Diacritic_Capital()
 	T_Eq(o_TestSpy.Sent, "+a{BS}{U+0104}", "sent")
 }
 
+Test_Diacritic_CapsLock()	;diacritic has the same size as the displayed letter
+{
+	global
+	T_Polish()
+	o_TestSpy.CapsLock := true
+	T_Type("a", "A")
+	T_Tap("LShift")
+	T_Eq(o_TestSpy.Sent, "{U+0041}{BS}{U+0104}", "capital letter")
+	o_TestSpy.Sent := ""
+	T_Type("b", "B")	;clears memory of Shift
+	T_Tap("LShift")
+	o_TestSpy.Sent := ""
+	T_Type("a", "A")
+	T_Tap("LShift")
+	T_Eq(o_TestSpy.Sent, "{U+0061}{BS}{U+0105}", "small letter after tapped Shift")
+}
+
 Test_Diacritic_NextLetterIsNotCapital()
 {
 	global

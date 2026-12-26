@@ -390,6 +390,9 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 | 1.1.0   | 2022-11-12 | Stable release, combination of new functions.               |
 | 1.3.2   | 2023-01-10 | Stable release, fixed Backspace bug.                        |
 | 1.3.3   | 2023-01-11 | Stable release, no known bugs.                              |
+| 1.3.19  | 2026-12-26 | The last release for AutoHotkey 1.1. Fixed lost letters when Shift Capital is disabled, `#` `+` `^` `!` `{` `}` entered without Shift, saving and loading of settings, exit hotstrings, closing of messages with Enter. New switch *-sldisable*. Added unit tests. |
+| 2.0.0   | 2026-12-26 | The first release for AutoHotkey v2, the same functions as in 1.3.19. |
+| 2.0.1   | 2026-12-26 | Simplified code. Fixed size of diacritic letter entered after tapped Shift when CapsLock is on. |
 
 <br /><br />
 

@@ -21,7 +21,7 @@ SetWorkingDir(A_ScriptDir)		; Ensures a consistent starting directory.
 ;Testing: Alt+Tab, , asdf Shift+Home, Ąsi
 
 ; - - - - - - - - - - - - - - - - Executable section, beginning - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AppVersion			:= "2.0.0"
+AppVersion			:= "2.0.1"
 ;@Ahk2Exe-Let 				U_AppVersion=%A_PriorLine~U)^(.+"){1}(.+)".*$~$2% ; Keep these lines together
 ;Overrides the custom EXE icon used for compilation
 ;@Ahk2Exe-SetCopyright 		GNU GPL 3.x
@@ -708,8 +708,7 @@ F_OCD(ih, Char)	;On Character Down; this function can interrupt "On Key Down"
 		if (IsShiftTapped)
 		{
 			f_SPA := false
-			if (!IsCapsLock)
-				v_Char := StrUpper(v_Char)	;the same letter which was sent, it can be changed into diacritic
+		,	v_Char := IsCapsLock ? StrLower(v_Char) : StrUpper(v_Char)	;the same letter which was sent, it can be changed into diacritic
 		}
 	}
 	Critical("Off")
