@@ -189,10 +189,11 @@ F_Startup()
 {
 	global	;assume-global mode of operation
 
-	F_InitiateInputHook()	;at first initialize InputHook with the default values
+	F_InputArguments()		;choose configuration (.ini) file
+	F_ReadIni()			;read configuration (.ini) file
+	F_ApplySwitches()		;command line switches are more important than .ini file
+	F_InitiateInputHook()	;InputHook and Tray menu are the last ones, because they depend on configuration
 	F_MenuTray()			;initialize Tray menu
-	F_InputArguments()		;process and apply global variables of Config.ini
-	F_ReadIni()			;read config.ini
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 ; Wrappers: the only places where this script acts on the outside world. SH_UnitTests.ahk sets o_TestSpy to record these actions instead of performing them.
@@ -200,6 +201,7 @@ F_SendText(Text)
 {
 	global	;assume-global mode of operation
 
+	SendLevel, % c_OutputSL	;each thread starts with the default value, so change made from Tray menu has to be applied here
 	if (IsObject(o_TestSpy))
 		o_TestSpy.OnSend(Text, A_SendLevel)
 	else
@@ -303,25 +305,25 @@ F_Save()
 	global	;assume-globa mode of operation
 
 	; OutputDebug, % "v_ConfigIni:" . A_Space . v_ConfigIni . A_Space . "f_ShiftFunctions:" . A_Space . f_ShiftFunctions .  "`n"
-	IniWrite, % f_ShiftFunctions, 	% A_ScriptDir . "\" . v_ConfigIni, Global, OverallStatus
+	IniWrite, % f_ShiftFunctions, 	% v_ConfigIni, Global, OverallStatus
 	if (ErrorLevel)
 		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Problem with saving parameter" . A_Space . "overall status" . A_Space . "to the file" . "`n"
-			. A_ScriptDir . "\" . v_ConfigIni)
-	IniWrite, % f_Capital, 			% A_ScriptDir . "\" . v_ConfigIni, Global, ShiftCapital
+			. v_ConfigIni)
+	IniWrite, % f_Capital, 			% v_ConfigIni, Global, ShiftCapital
 	if (ErrorLevel)
 		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Problem with saving parameter" . A_Space . "shift capital" . A_Space . "to the file" . "`n"
-			. A_ScriptDir . "\" . v_ConfigIni)
-	IniWrite, % f_Diacritics, 		% A_ScriptDir . "\" . v_ConfigIni, Global, ShiftDiacritics
+			. v_ConfigIni)
+	IniWrite, % f_Diacritics, 		% v_ConfigIni, Global, ShiftDiacritics
 	if (ErrorLevel)
 		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Problem with saving parameter" . A_Space . "shift diacritics" . A_Space . "to the file" . "`n"
-			. A_ScriptDir . "\" . v_ConfigIni)
-	IniWrite, % f_CapsLock, 			% A_ScriptDir . "\" . v_ConfigIni, Global, ShiftCapsLock
+			. v_ConfigIni)
+	IniWrite, % f_CapsLock, 			% v_ConfigIni, Global, ShiftCapsLock
 	if (ErrorLevel)
 		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Problem with saving parameter" . A_Space . "shift capslock" . A_Space . "to the file" . "`n"
-			. A_ScriptDir . "\" . v_ConfigIni)
+			. v_ConfigIni)
 
 	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Your settings is saved to" . "`n`n"
-		. A_ScriptDir . "\" . v_ConfigIni . "`n`n"
+		. v_ConfigIni . "`n`n"
 		. "Overall status:"		. A_Tab . (f_ShiftFunctions 	? "enabled" : "disabled") . "`n"
 		. "Shift Capital:"		. A_Tab . (f_Capital		? "enabled" : "disabled") . "`n"
 		. "Shift Diacritics"	. A_Tab . (f_Diacritics		? "enabled" : "disabled") . "`n"
@@ -364,11 +366,13 @@ F_sfendis(WhatToDo)
 {
 	global	;assume-globa mode of operation
 
+	f_ShiftFunctions := WhatToDo
 	if (WhatToDo)
 		v_InputH.Start()
 	else
 		v_InputH.Stop()
 
+	F_MenuRefresh()
 	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is" . A_Space . (WhatToDo ? "ENABLED" : "DISABLED") . ".")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -380,15 +384,15 @@ F_sfparamToggle(ItemName, ItemPos, MenuName)
 	{
 		Case 3:
 			f_Capital := !f_Capital
-			Menu, Tray, Rename, % ItemName, % "function Shift" . A_Space . "Capital" . ":"  . A_Tab . (f_Capital ? "ENABLED" : "DISABLED")
+			F_MenuRefresh()
 			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "Capital" . ":"  . A_Tab . (f_Capital ? "ENABLED" : "DISABLED"))
 		Case 4:
 			f_Diacritics := !f_Diacritics
-			Menu, Tray, Rename, % ItemName, % "function Shift" . A_Space . "Diacritics" . ":"  . A_Tab . (f_Diacritics ? "ENABLED" : "DISABLED")
+			F_MenuRefresh()
 			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "Diacritics" . ":"  . A_Tab . (f_Diacritics ? "ENABLED" : "DISABLED"))
 		Case 5:
 			f_CapsLock := !f_CapsLock
-			Menu, Tray, Rename, % ItemName, % "function Shift" . A_Space . "CapsLock" . ":"  . A_Tab . (f_CapsLock ? "ENABLED" : "DISABLED")
+			F_MenuRefresh()
 			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "CapsLock" . ":"  . A_Tab . (f_CapsLock ? "ENABLED" : "DISABLED"))
 	}
 }
@@ -396,28 +400,22 @@ F_sfparamToggle(ItemName, ItemPos, MenuName)
 F_sfparamToggleH(WhichVariable, FunctionName)
 {
 	global	;assume-globa mode of operation
-	local 	OldValue := %WhichVariable%
 
-	%WhichVariable% := !OldValue
-	Menu, Tray, Rename, % "function Shift" . A_Space . FunctionName . ":" . A_Tab . (OldValue ? "ENABLED" : "DISABLED"), % "function Shift" . A_Space . FunctionName . ":"  . A_Tab . (%WhichVariable% ? "ENABLED" : "DISABLED")
-	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, FunctionName . A_Space . "is" . A_Space . (%WhichVariable% ? "ENABLED" : "DISABLED"))
+	F_sfparamendis(!%WhichVariable%, WhichVariable, FunctionName)
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_sfparamendis(WhatNext, WhichVariable, FunctionName)
 {
 	global	;assume-globa mode of operation
-	local 	OldValue := %WhichVariable%
 
 	%WhichVariable% := WhatNext
-	Menu, Tray, Rename, % "function Shift" . A_Space . FunctionName . ":" . A_Tab . (OldValue ? "ENABLED" : "DISABLED"), % "function Shift" . A_Space . FunctionName . ":"  . A_Tab . (WhichVariable ? "ENABLED" : "DISABLED")
+	F_MenuRefresh()
 	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, FunctionName . A_Space . "is" . A_Space . (%WhichVariable% ? "ENABLED" : "DISABLED"))
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_Status()
 {
 	global	;assume-globa mode of operation
-	local 	OldStatus := f_ShiftFunctions
-	Menu, Tray, Rename, % A_ScriptName . A_Space . "status:" . A_Tab . (OldStatus ? "ENABLED" : "DISABLED"), % A_ScriptName . A_Space . "status:" . A_Tab . (f_ShiftFunctions ? "ENABLED" : "DISABLED")
 	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Current status is" . A_Space . (v_InputH.InProgress ? "ENABLED" : "DISABLED")
 		. "`n`n"
 		. "function Shift Capital:" . A_Tab . 		(f_Capital ? "ENABLED" : "DISABLED") 		. "`n"
@@ -428,35 +426,18 @@ F_Status()
 F_Toggle()
 {
 	global	;assume-globa mode of operation
-	local 	OldStatus 	:= f_ShiftFunctions
-	, 		OldCapital 	:= f_Capital
-	, 		OldDiacritics 	:= f_Diacritics
-	, 		OldCapslock 	:= f_CapsLock
 	
-	f_ShiftFunctions := !f_ShiftFunctions
-	Menu, Tray, Rename, % A_ScriptName . A_Space . "status:" . A_Tab . (OldStatus ? "ENABLED" : "DISABLED"), % A_ScriptName . A_Space . "status:" . A_Tab . (f_ShiftFunctions ? "ENABLED" : "DISABLED")
+	f_ShiftFunctions 	:= !f_ShiftFunctions
+,	f_Capital			:= f_ShiftFunctions
+,	f_Diacritics		:= f_ShiftFunctions
+,	f_CapsLock		:= f_ShiftFunctions
 	if (f_ShiftFunctions)
-	{
 		v_InputH.Start()
-		f_Capital			:= true
-	,	f_Diacritics		:= true
-	,	f_CapsLock		:= true
-		Menu, Tray, Rename, % "function Shift Capital:" . A_Tab . 		(OldCapital ? "ENABLED" : "DISABLED"),		% "function Shift Capital:" . A_Tab . 		(f_Capital ? "ENABLED" : "DISABLED")
-		Menu, Tray, Rename, % "function Shift Diacritics:" . A_Tab . 	(OldDiacritics ? "ENABLED" : "DISABLED"),	% "function Shift Diacritics:" . A_Tab . 	(f_Diacritics ? "ENABLED" : "DISABLED")
-		Menu, Tray, Rename, % "function Shift CapsLock:" . A_Tab . 		(OldCapslock ? "ENABLED" : "DISABLED"),		% "function Shift CapsLock:" . A_Tab . 		(f_CapsLock ? "ENABLED" : "DISABLED")
-		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is ENABLED.")
-	}
 	else
-	{
 		v_InputH.Stop()
-		f_Capital			:= false
-	,	f_Diacritics		:= false
-	,	f_CapsLock		:= false
-		Menu, Tray, Rename, % "function Shift Capital:" . A_Tab . 		(OldCapital ? "ENABLED" : "DISABLED"),		% "function Shift Capital:" . A_Tab . 		(f_Capital ? "ENABLED" : "DISABLED")
-		Menu, Tray, Rename, % "function Shift Diacritics:" . A_Tab . 	(OldDiacritics ? "ENABLED" : "DISABLED"),	% "function Shift Diacritics:" . A_Tab . 	(f_Diacritics ? "ENABLED" : "DISABLED")
-		Menu, Tray, Rename, % "function Shift CapsLock:" . A_Tab . 		(OldCapslock ? "ENABLED" : "DISABLED"),		% "function Shift CapsLock:" . A_Tab . 		(f_CapsLock ? "ENABLED" : "DISABLED")
-		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is DISABLED.")
-	}
+
+	F_MenuRefresh()
+	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is" . A_Space . (f_ShiftFunctions ? "ENABLED" : "DISABLED") . ".")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_Capital()
@@ -543,7 +524,7 @@ F_MenuTray()
 	Menu, Tray,		 	Add, % "Output (SendLevel) value",													:SendLevelSumbmenu
 	Menu, SendLevelSumbmenu, Check, 	% c_OutputSL
 	Menu, Tray, Add
-	Menu, Tray, Add,		% "loaded .ini file" . A_Tab .				v_ConfigIni,							F_SelectConfig
+	Menu, Tray, Add,		% "loaded .ini file" . A_Tab .				v_ConfigIni,							F_ChangeConfig
 	Menu, Tray, Add,		Hotstrings,																	F_Help
 	Menu, Tray, Add,		Save configuration to current .ini file,											F_Save
 	Menu, Tray, Add, 		About…,																		F_About
@@ -552,8 +533,27 @@ F_MenuTray()
     	Menu, Tray, Standard
 	Menu, Tray, Add,		Reload,																		F_Reload
     	Menu, Tray, Tip, % A_ScriptName ; Changes the tray icon's tooltip.
+	F_MenuRefresh()
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_MenuRefresh()	;show current state of variables in Tray menu. Menu items are found by position (n&), so position must be updated here if order in F_MenuTray is changed.
+{
+	global	;assume-global mode of operation
+	local	FileName := ""
+
+	SplitPath, v_ConfigIni, FileName
+	Menu, Tray, Rename, 1&,	% A_ScriptName . A_Space . "status:" . A_Tab . 	(f_ShiftFunctions ? "ENABLED" : "DISABLED")
+	Menu, Tray, Rename, 3&,	% "function Shift Capital:" . A_Tab . 			(f_Capital ? "ENABLED" : "DISABLED")
+	Menu, Tray, Rename, 4&,	% "function Shift Diacritics:" . A_Tab . 		(f_Diacritics ? "ENABLED" : "DISABLED")
+	Menu, Tray, Rename, 5&,	% "function Shift CapsLock:" . A_Tab . 			(f_CapsLock ? "ENABLED" : "DISABLED")
+	Menu, Tray, Rename, 10&,	% "loaded .ini file" . A_Tab . FileName
+	Loop, 4		;number of positions within both submenus
+	{
+		Menu, SendLevelSumbmenu,	% (A_Index - 1 = c_OutputSL) ? "Check" : "UnCheck", % A_Index - 1
+		Menu, MinSendLevelSubm,	% (A_Index - 1 = c_InputSL) ? "Check" : "UnCheck", % A_Index - 1
+	}
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_SetSendLevel(ItemName)
 {
 	global	;assume-global mode of operation
@@ -564,7 +564,7 @@ F_SetSendLevel(ItemName)
 		{
 			Menu, SendLevelSumbmenu, Check, 	% A_Index - 1
 			c_OutputSL := A_Index - 1
-			IniWrite, % c_OutputSL, 	% A_ScriptDir . "\" . v_ConfigIni, Global, SendLevel
+			IniWrite, % c_OutputSL, 	% v_ConfigIni, Global, SendLevel
 		}
 		else
 			Menu, SendLevelSumbmenu, UnCheck, 	% A_Index - 1
@@ -587,7 +587,7 @@ F_SetMinSendLevel(ItemName)
 			Menu, MinSendLevelSubm, Check, 	% A_Index - 1
 			c_InputSL 			:= A_Index - 1
 		,	v_InputH.MinSendLevel 	:= c_InputSL
-			IniWrite, % c_InputSL, 	% A_ScriptDir . "\" . v_ConfigIni, Global, MinSendLevel
+			IniWrite, % c_InputSL, 	% v_ConfigIni, Global, MinSendLevel
 		}
 		else
 			Menu, MinSendLevelSubm, UnCheck, 	% A_Index - 1
@@ -599,7 +599,7 @@ F_SetMinSendLevel(ItemName)
 		F_OutputEqualInputWarn()
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_SelectConfig()
+F_SelectConfig()	;on time of start, when configuration file is necessary to continue
 {
 	global	;assume-global mode of operation
 
@@ -611,6 +611,37 @@ F_SelectConfig()
 			F_Exit(1)
 			return
 		}
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_ChangeConfig()	;from Tray menu, when application is already running
+{
+	global	;assume-global mode of operation
+	local	FileName := F_SelectFile()
+
+	if (FileName = "")	;user cancelled
+		return
+	if (F_CountDiacritics(FileName) = 0)
+	{
+		F_MsgBox(c_MB_I_Exclamation, A_ScriptName, "The" . A_Space . FileName . A_Space . "do not contain any valid section. Current configuration is still in use.")
+		return
+	}
+	v_ConfigIni := FileName
+	F_ReadIni()
+	v_InputH.MinSendLevel := c_InputSL
+	if (f_ShiftFunctions)
+		v_InputH.Start()
+	else
+		v_InputH.Stop()
+	F_MenuRefresh()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_CountDiacritics(FileName)	;number of sections [Diacritic1], [Diacritic2]…
+{
+	Counter := 0
+	Loop, Read, % FileName
+		if (InStr(A_LoopReadLine, "[Diacritic"))
+			Counter++
+	return Counter
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_About()
@@ -1072,20 +1103,13 @@ F_Diacritics()
 F_InputArguments()
 {
 	global	;assume-global mode of operation
-	local	n := 0, param := "", Counter := 0, FileTemp := "", Answer := ""
+	local	n := 0, param := "", IniParam := "", Counter := 0, FileTemp := "", Answer := ""
 
 	for n, param in A_Args
-	{
-		if (InStr(param, "-scdisable", false))
-			f_Capital := false
+		if (InStr(param, ".ini", false))
+			IniParam := param
 
-		if (InStr(param, "-sddisable", false))
-			f_Diacritics := false
-
-		if (InStr(param, "-scdisable", false))
-			f_CapsLock := false
-	}
-	if (!InStr(param, ".ini", false))
+	if (IniParam = "")
 	{
 		if (FileExist("*.ini"))
 			Loop, Files, *.ini
@@ -1131,10 +1155,28 @@ F_InputArguments()
 	}	
 	else
 	{
-		v_ConfigIni := param
+		v_ConfigIni := IniParam
 	}
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_ApplySwitches()	;command line switches
+{
+	global	;assume-global mode of operation
+	local	n := 0, param := ""
+
+	for n, param in A_Args
+	{
+		if (InStr(param, "-scdisable", false))
+			f_Capital := false
+
+		if (InStr(param, "-sddisable", false))
+			f_Diacritics := false
+
+		if (InStr(param, "-sldisable", false))
+			f_CapsLock := false
+	}
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_OutputEqualInputWarn()
 {
 	global	;assume-global mode of operation
@@ -1154,29 +1196,9 @@ F_ReadIni()		;process Config.ini parameters
 	global	;assume-global mode of operation
 	local 	DiacriticSectionCounter 	:= 0
 		,	Temp 				:= ""
-		,	ErrorString			:= "Error"
-		,	Temp2				:= ""
 
 	F_Validate_IniParam(c_OutputSL, 		v_ConfigIni, "Global", "SendLevel")
-	SendLevel, % c_OutputSL
-	Loop, 4		;number of positions within the SendLevelSumbmenu
-	{
-		if (A_Index - 1 = c_OutputSL)
-			Menu, SendLevelSumbmenu, Check, 	% A_Index - 1
-		else
-			Menu, SendLevelSumbmenu, UnCheck, 	% A_Index - 1
-	}
-
 	F_Validate_IniParam(c_InputSL, 		v_ConfigIni, "Global", "MinSendLevel")
-	v_InputH.MinSendLevel := c_InputSL
-	Loop, 4		;number of positions within the MinSendLevelSubm
-	{
-		if (A_Index - 1 = c_InputSL)
-			Menu, MinSendLevelSubm, Check, 	% A_Index - 1
-		else
-			Menu, MinSendLevelSubm, UnCheck, 	% A_Index - 1
-	}
-	
 	if (c_OutputSL >= c_InputSL)
 		F_OutputEqualInputWarn()
 
@@ -1185,10 +1207,7 @@ F_ReadIni()		;process Config.ini parameters
 	F_Validate_IniParam(f_Diacritics, 		v_ConfigIni, "Global", "ShiftDiacritics")
 	F_Validate_IniParam(f_CapsLock, 		v_ConfigIni, "Global", "ShiftCapsLock")
 
-	Loop, Read, % v_ConfigIni
-	    if (InStr(A_LoopReadLine, "[Diacritic"))
-	        DiacriticSectionCounter++
-	
+	DiacriticSectionCounter := F_CountDiacritics(v_ConfigIni)
 	if (DiacriticSectionCounter = 0)
 	{
 		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "The" . A_Space . v_ConfigIni . A_Space . "do not contain any valid section. Exiting with error code 2 (no recognized .ini file section).")
@@ -1197,20 +1216,34 @@ F_ReadIni()		;process Config.ini parameters
 		return
 	}
 	
+	a_BaseKey		:= []	;function can be called again for another file
+,	a_Diacritic	:= []
 	Loop, %DiacriticSectionCounter%
     	{
-		F_Validate_IniParam(Temp, v_ConfigIni, "Diacritic" . A_Index, "BaseKey")
-		a_BaseKey.Push(Temp)
-		F_Validate_IniParam(Temp, v_ConfigIni, "Diacritic" . A_Index, "Diacritic")
-		a_Diacritic.Push(Temp)
-    		F_Validate_IniParam(Temp, v_ConfigIni, "Diacritic" . A_Index, "ShiftBaseKey")
-		a_BaseKey.Push(Temp)
-		F_Validate_IniParam(Temp, v_ConfigIni, "Diacritic" . A_Index, "ShiftDiacritic")
-		a_Diacritic.Push(Temp)
+		F_AddDiacritic("Diacritic" . A_Index, "BaseKey", "Diacritic")
+		F_AddDiacritic("Diacritic" . A_Index, "ShiftBaseKey", "ShiftDiacritic")
 	}
 	F_FlagReset()
 	SplitPath, v_ConfigIni, Temp
 	F_TrayTip("is starting with" . A_Space . Temp)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_AddDiacritic(Section, KeyParameter, DiacriticParameter)	;pair without values is skipped, e.g. "q" → "@" in German1.ini has no capital version
+{
+	global	;assume-global mode of operation
+	local	Key := "", Diacritic := ""
+
+	IniRead, Key, 		% v_ConfigIni, % Section, % KeyParameter, 		% A_Space	;A_Space = empty default value
+	IniRead, Diacritic, % v_ConfigIni, % Section, % DiacriticParameter, 	% A_Space
+	if (Key != "") and (Diacritic != "")
+	{
+		a_BaseKey.Push(Key)
+		a_Diacritic.Push(Diacritic)
+	}
+	else if (Key != "") or (Diacritic != "")
+		F_MsgBox(c_MB_I_Exclamation, A_ScriptName, "Incomplete section" . A_Space . "[" . Section . "]" . A_Space . "of the file" . "`n"
+			. v_ConfigIni . "`n`n"
+			. "Both parameters are necessary:" . A_Space . KeyParameter . "," . A_Space . DiacriticParameter . "." . A_Space . "They will be ignored.")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_Reload()
