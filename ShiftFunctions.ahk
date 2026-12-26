@@ -182,7 +182,7 @@ F_SetDefaults()	;default values of all global variables; called also by SH_UnitT
 ,	c_Buffer			:= {}	;global character object buffer
 ,	v_SleepValue		:= 0		;global value for sleep in F_OCD
 ,	c_TimeDS			:= 100	;global time to elapse before double shift in miliseconds
-,	f_IfCapsLock		:= false	;global toggle state of CapsLock 
+,	f_IfCapsLock		:= F_IsCapsLockOn()	;global toggle state of CapsLock 
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_Startup()
@@ -727,7 +727,7 @@ F_OKD(ih, VK, SC)	;On Key Down. This function is run as the first one. If charac
 		Case "LWin", "RWin":
 			f_WinPressed 		:= true
 		,	f_AOK_Down		:= true	;Any Other Key
-		Case "Esc", "Up", "Down", "Left", "Right", "Enter", "Backspace", "PgUp", "PgDn", "Ins", "Home", "Del", "End":	;13x , max. 20. This line is necessary to prohibit the following scenario: <shell><BS><BS><shift d><shift u> -> shł
+		Case "Escape", "Up", "Down", "Left", "Right", "Enter", "Backspace", "PgUp", "PgDn", "Insert", "Home", "Delete", "End":	;13x , max. 20. This line is necessary to prohibit the following scenario: <shell><BS><BS><shift d><shift u> -> shł
 			v_Char := ""
 		Case "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12":	;12x, max. 20. This line is necessary to prohibit the following scenario: <shell><BS><BS><shift d><shift u> -> shł
 			v_Char := ""
@@ -766,7 +766,7 @@ F_OCD(ih, Char)	;On Character Down; this function can interrupt "On Key Down"
 		SetStoreCapsLockMode, Off	;This is the only way which I know to stop CapsLock LED stop flashing on time of writing capital letters. 
 		if v_Char is Alpha	;alphabetic character
 		{
-			if (!f_IfShiftDown) and (!f_SPA)	;SPA = Shift Pressed Alone; if CapsLock is on and shift is not pressed before or is not pressed currently.
+			if (!f_IfShiftDown) and (!f_SPA or !f_Capital)	;SPA = Shift Pressed Alone; if function Shift Capital is disabled, Shift Pressed Alone has no meaning; if CapsLock is on and shift is not pressed before or is not pressed currently.
 			{
 				F_CapitalUnicode()	;trick: because "SetStoreCapsLockMode" influences Send (small letters are inverted), the Unicode characters are sended out. 
 				Critical, Off
@@ -802,7 +802,7 @@ F_OCD(ih, Char)	;On Character Down; this function can interrupt "On Key Down"
 		; OutputDebug, % "CapsLock is off" . "`n"
 		if v_Char is Alpha
 		{
-			if (!f_IfShiftDown) and (!f_SPA)	;SPA = Shift Pressed Alone
+			if (!f_IfShiftDown) and (!f_SPA or !f_Capital)	;SPA = Shift Pressed Alone; if function Shift Capital is disabled, Shift Pressed Alone has no meaning
 			{
 				F_SendText(v_Char)
 				; OutputDebug, % "(!f_IfShiftDown) and (!f_SPA):" . v_Char . "`n"
@@ -911,24 +911,23 @@ F_CapitalUnicode()
 F_SendNotAlphaChar(f_IfShiftDown)
 { 
 	global	;assume-global mode of operation
+	local	Key := v_Char
+		,	IsSpecial := InStr("{}^!+#", v_Char)	;characters which have special meaning for Send. On some keyboards they are entered without Shift, e.g. "#" and "+" on German one.
 
+	if (IsSpecial)
+		Key := "{" . v_Char . "}"
+
+	;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
 	if (f_IfShiftDown)
+		F_SendText("{Blind}" . (IsSpecial ? "" : "+") . Key)
+	else if (f_SPA) and (f_Capital)
 	{
-		if (v_Char = "{") or (v_Char = "}") or (v_Char = "^") or (v_Char = "!") or (v_Char = "+") or (v_Char = "#")
-			F_SendText("{Blind}" . "{" . v_Char . "}")	;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
-		else
-			F_SendText("{Blind}" . "+" . v_Char)		;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
-	}
-
-	if (!f_IfShiftDown) and (!f_SPA)
-		F_SendText("{Blind}" . v_Char)				;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
-
-	if (!f_IfShiftDown) and (f_SPA)
-	{
-		F_SendText("{Blind}" . "+" . v_Char)			;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
+		F_SendText("{Blind}" . "+" . Key)
 		f_SPA := false
 	,	v_CLCounter 	:= c_CLReset
 	}
+	else
+		F_SendText("{Blind}" . Key)
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_OKU(ih, VK, SC)	;On Key Up
@@ -988,7 +987,10 @@ F_OKU(ih, VK, SC)	;On Key Up
 		or (WhatWasUp = "LAlt") or (WhatWasUp = "RAlt")
 		or (WhatWasUp = "LWin") or (WhatWasUp = "RWin")
 			f_AOK_Down		:= false	;Any Other Key
-		
+
+	if (WhatWasUp = "LWin") or (WhatWasUp = "RWin")
+		f_WinPressed	:= false	;after Win + L this event is not received, so exception in F_OKD still works
+
 	; OutputDebug, % A_ThisFunc . A_Space . WhatWasUp .  A_Space . "E" . "`n"
 	Critical, Off		
 }
