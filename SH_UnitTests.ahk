@@ -29,6 +29,7 @@ class T_Spy	;records output of ShiftFunctions.ahk
 	ShiftUps		:= ""
 	Levels		:= ""		;SendLevel used for each Send
 	Messages		:= []
+	HookDuringBox	:= ""		;state of InputHook for each message
 	Exits		:= []
 	Answer		:= "Yes"		;answer to Yes / No questions
 	FileToSelect	:= ""		;result of file selection window, empty = cancelled
@@ -44,7 +45,9 @@ class T_Spy	;records output of ShiftFunctions.ahk
 	}
 	OnMsgBox(Text)
 	{
+		global v_InputH
 		this.Messages.Push(Text)
+		this.HookDuringBox .= v_InputH.InProgress ? 1 : 0
 		return this.Answer
 	}
 	OnExit(Code)
@@ -1029,6 +1032,49 @@ Test_Enable_KeepsChosenFunctions()
 	T_Eq(v_InputH.InProgress, 0, "disabling of a function does not start InputHook")
 	T_Hotstring("sfenable/")
 	T_Eq(T_Menu(), "1001", "menu")
+}
+
+Test_MsgBox_InputHookIsPaused()	;otherwise Enter and Space are blocked and it is not possible to close the window from keyboard
+{
+	global
+	F_MenuTray()
+	v_InputH.Start()
+	T_Hotstring("sfhelp/")
+	T_Eq(v_InputH.InProgress, 1, "InputHook after sfhelp/")
+	T_Hotstring("sfdisable/")
+	T_Eq(v_InputH.InProgress, 0, "InputHook after sfdisable/")
+	T_Hotstring("sfenable/")
+	T_Eq(v_InputH.InProgress, 1, "InputHook after sfenable/")
+	T_Eq(o_TestSpy.HookDuringBox, "000", "InputHook when message is displayed")
+}
+
+Test_PauseInput_Nested()	;the second window opened e.g. from Tray menu, when the first one is still displayed
+{
+	global
+	v_InputH.Start()
+	T_Call("F_PauseInput")
+	T_Call("F_PauseInput")
+	F_SetOverallStatus(true)
+	T_Eq(v_InputH.InProgress, 0, "both windows")
+	T_Call("F_ResumeInput")
+	T_Eq(v_InputH.InProgress, 0, "one window")
+	T_Call("F_ResumeInput")
+	T_Eq(v_InputH.InProgress, 1, "no window")
+}
+
+Test_ResumeInput_ForgetsKeys()	;keys pressed during the pause are not known
+{
+	global
+	T_Polish()
+	T_Type("a")
+	T_Down("LShift")
+	T_Call("F_PauseInput")
+	o_TestSpy.CapsLock := true
+	T_Call("F_ResumeInput")
+	T_Eq(f_LShift, 0, "f_LShift")
+	T_Eq(f_IfCapsLock, 1, "f_IfCapsLock")
+	T_Tap("LShift")
+	T_Eq(o_TestSpy.Sent, "a", "no diacritic")
 }
 
 Test_Help_IsAligned()	;names narrower than one tab need two tabs. Width depends on letters: sfrestart/ has 10 characters, but it is narrow (checked on screen).

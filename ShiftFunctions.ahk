@@ -167,6 +167,8 @@ F_SetDefaults()	;default values of all global variables; called also by SH_UnitT
 ,	c_MB_B_YesNo		:= 4		;global constant: MsgBox button, Yes / No
 ,	a_BaseKey 		:= []	;global array: ordinary letters and capital ordinary letters
 ,	a_Diacritic		:= []	;global array: diacritic letters and capital diacritic letters
+,	v_InputH			:= ""	;global object, InputHook
+,	v_OpenWindows		:= 0		;global variable, how many windows of this script (MsgBox, file selection) wait for user
 ,	v_ConfigIni		:= ""	;global variable, stores filename of current Config.ini, e.g. Polish.ini.
 ,	v_Undo			:= ""	;global variable, stores last character pressed by user before F_Diacritic or F_Capital were in action
 ,	v_CLCounter 		:= 0		;global variable, CapsLock counter
@@ -209,18 +211,45 @@ F_SendText(Text)
 		Send, % Text
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
-F_MsgBox(Options, Title, Text)	;returns "Yes" or "No" if there are such buttons
+F_PauseInput()	;InputHook blocks characters and its functions are not called when window of this script waits for user, so e.g. Enter and Space would be lost
 {
 	global	;assume-global mode of operation
 
+	v_OpenWindows++
+	if (IsObject(v_InputH))	;not yet available on time of start
+		v_InputH.Stop()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_ResumeInput()
+{
+	global	;assume-global mode of operation
+
+	v_OpenWindows--
+	F_FlagReset()			;keys pressed or released in the meantime are not known
+	v_Char		:= ""
+,	f_IfCapsLock	:= F_IsCapsLockOn()
+	if (v_OpenWindows = 0) and (f_ShiftFunctions) and (IsObject(v_InputH))
+		v_InputH.Start()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_MsgBox(Options, Title, Text)	;returns "Yes" or "No" if there are such buttons
+{
+	global	;assume-global mode of operation
+	local	Answer := ""
+
+	F_PauseInput()
 	if (IsObject(o_TestSpy))
-		return o_TestSpy.OnMsgBox(Text)
-	MsgBox, % Options, % Title, % Text
-	IfMsgBox, Yes
-		return "Yes"
-	IfMsgBox, No
-		return "No"
-	return ""
+		Answer := o_TestSpy.OnMsgBox(Text)
+	else
+	{
+		MsgBox, % Options, % Title, % Text
+		IfMsgBox, Yes
+			Answer := "Yes"
+		IfMsgBox, No
+			Answer := "No"
+	}
+	F_ResumeInput()
+	return Answer
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_TrayTip(Text)
@@ -256,7 +285,9 @@ F_SelectFile()	;returns full path or empty string if user cancelled
 
 	if (IsObject(o_TestSpy))
 		return o_TestSpy.FileToSelect
+	F_PauseInput()
 	FileSelectFile, FileName, , % A_ScriptDir, % A_ScriptName . A_Space . "Select one *.ini file:", *.ini
+	F_ResumeInput()
 	return FileName
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
@@ -380,7 +411,7 @@ F_SetOverallStatus(Status)	;the only place where overall status and InputHook ar
 	global	;assume-global mode of operation
 
 	f_ShiftFunctions := Status
-	if (Status)
+	if (Status) and (v_OpenWindows = 0)	;otherwise it is started by F_ResumeInput
 		v_InputH.Start()
 	else
 		v_InputH.Stop()
