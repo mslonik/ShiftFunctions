@@ -368,11 +368,6 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 ![](attachments/Pastedimage20230111233414.png)
 
 ## Remarks
-- Last character is kept in memory. This can be useful to undo last diacritic character by double pressing of any Shift key. For example:
-| initial character entered by mistake | action                           | result |
-| ------------------------------------ | -------------------------------- | ------ |
-| ę                                    | \<LS D\>\<LS U\>\<LS D\>\<LS U\> | e      |
-| ę                                    | \<BS D\>\<BS U\>\<e D\>\<e U\> | e       |
 - To cancel / reset last Shift memory press immediately both Shift keys (Left Shift + Right Shift, \<LS D\> + \<RS D\>, \<LS U\> + \<RS U\>).
 * You can also specify configuration file (.ini) as command line parameter.
 * It is strongly recommended to run this application on operating system startup.
