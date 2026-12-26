@@ -222,10 +222,14 @@ F_GuiCapitalKey(Key)	;character entered by the same key with Shift: "a" → "A",
 	return (Shifted == Key) or (Ord(Shifted) <= 0x20) ? "" : Shifted
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_GuiCapitalChar(Char)	;"ą" → "Ą", "@" → ""
+F_GuiCapitalChar(Char)	;"ą" → "Ą"; "" if there is no capital letter, e.g. for "@" and "ȵ"
 {
+	static Small := "ꞓꞔꞑꞥꞹꟈꞡɦʝꞣɬꞧȿʂꞩꟊꟍɀᶎꞗꞙ", Capitals := "ꞒꟄꞐꞤꞸꟇꞠꞪꞲꞢꞭꞦⱾꟅꞨꟉꟌⱿꟆꞖꞘ"	;pairs from Unicode Character Database which are not known by Windows
 	Capital := StrUpper(Char)
-	return (Capital == Char) ? "" : Capital
+	if !(Capital == Char)
+		return Capital
+	Position := (StrLen(Char) = 1) ? InStr(Small, Char, true) : 0
+	return Position ? SubStr(Capitals, Position, 1) : ""
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_GuiCheckLetter(Config, Letter, Self)	;returns reason why the letter is not correct or "". Self = number of this letter in the list, 0 = new one.
@@ -235,9 +239,9 @@ F_GuiCheckLetter(Config, Letter, Self)	;returns reason why the letter is not cor
 	if (Letter.Dia = "")
 		return "Enter one character or its code, e.g. U+0105, or press … (F4) to choose it."
 	if (Letter.DiaS != "") and (Letter.KeyS = "")
-		return "Enter a key with Shift."
+		return 'Fill in the field "Shift before".'
 	if (Letter.DiaS != "") and (Letter.KeyS == Letter.Key)
-		return "Key and key with Shift are the same."
+		return 'Fields "Key" and "Shift before" are the same.'
 	for i, Other in Config.Letters
 	{
 		if (i = Self)
@@ -322,28 +326,27 @@ F_GuiCreate()	;order of controls = order of Tab key; each Alt + letter (&) can b
 	o_GuiC.MinSendLevel 	:= o_Gui.AddDropDownList("x560 y141 w80 vMinSendLevel", ["0", "1", "2", "3"])
 	o_GuiC.LevelInfo 		:= o_Gui.AddText("x354 y173 w290 h36")
 
-	o_Gui.AddGroupBox("xm y222 w640 h346", "Diacritics")
-	o_Gui.AddText("xm+12 y246", "Lette&rs (Enter = edit, Delete = remove, Insert = new)")
-	o_GuiC.List 			:= o_Gui.AddListView("xm+12 y268 w616 r8 -Multi Grid NoSort NoSortHdr vList", ["No.", "Key", "Diacritic", "Key with Shift", "Diacritic with Shift"])
+	o_Gui.AddGroupBox("xm y222 w640 h324", "Diacritics: lette&rs (Enter = edit, Delete = remove, Insert = new)")	;Alt + r goes to the next control = list
+	o_GuiC.List 			:= o_Gui.AddListView("xm+12 y246 w616 r8 -Multi Grid NoSort NoSortHdr vList", ["No.", "Key", "Diacritic", "Shift before", "Diacritic with Shift"])
 	for i, Width in [50, 90, 160, 120, 170]
 		o_GuiC.List.ModifyCol(i, Width)
-	o_Gui.AddText("xm+12 y480 w34", "&Key")
+	o_Gui.AddText("xm+12 y458 w34", "&Key")
 	o_GuiC.Key 			:= o_Gui.AddEdit("x+4 yp-4 w44 Limit1 Center vKey")
-	o_Gui.AddText("x+12 yp+4 w62", "C&haracter")
+	o_Gui.AddText("x+12 yp+4 w66", "S&hift after")
 	o_GuiC.Dia 			:= o_Gui.AddEdit("x+4 yp-4 w60 vDia")
 	o_GuiC.PickDia 		:= o_Gui.AddButton("x+4 yp w28 hp vPickDia", "…")
-	o_Gui.AddText("x+14 yp+4 w92", "Ke&y with Shift")
+	o_Gui.AddText("x+24 yp+4 w78", "Shift &before")
 	o_GuiC.KeyS 			:= o_Gui.AddEdit("x+4 yp-4 w44 Limit1 Center vKeyS")
-	o_Gui.AddText("x+12 yp+4 w62", "Charac&ter")
+	o_Gui.AddText("x+12 yp+4 w66", "Shif&t after")
 	o_GuiC.DiaS 			:= o_Gui.AddEdit("x+4 yp-4 w60 vDiaS")
 	o_GuiC.PickDiaS 		:= o_Gui.AddButton("x+4 yp w28 hp vPickDiaS", "…")
-	o_GuiC.Auto 			:= o_Gui.AddCheckbox("xm+12 y514 Checked vAuto", "Fill in ca&pital letters automatically")
-	o_GuiC.Add 			:= o_Gui.AddButton("x352 y509 w96 Default vAdd", "&Add next")
+	o_GuiC.Auto 			:= o_Gui.AddCheckbox("xm+12 y492 Checked vAuto", "Fill in ca&pital letters automatically")
+	o_GuiC.Add 			:= o_Gui.AddButton("x352 y487 w96 Default vAdd", "&Add next")
 	o_GuiC.Change 			:= o_Gui.AddButton("x+6 yp w90 vChange", "Chan&ge")
 	o_GuiC.Remove 			:= o_Gui.AddButton("x+6 yp w90 vRemove", "Remo&ve")
-	o_GuiC.Info 			:= o_Gui.AddText("xm+12 y543 w616")
+	o_GuiC.Info 			:= o_Gui.AddText("xm+12 y521 w616")
 
-	o_GuiC.Save 			:= o_Gui.AddButton("x286 y580 w110 vSave", "&Save")
+	o_GuiC.Save 			:= o_Gui.AddButton("x286 y558 w110 vSave", "&Save")
 	o_GuiC.SaveAs 			:= o_Gui.AddButton("x+8 yp w140 vSaveAs", "Save as ne&w file…")
 	o_GuiC.Cancel 			:= o_Gui.AddButton("x+8 yp w102 vCancel", "Cancel")
 
@@ -465,7 +468,7 @@ F_GuiFieldChanged(*)	;event
 	{
 		Capital := F_GuiCapitalChar(F_GuiInputChar(Dia))
 		o_GuiC.DiaS.Value := Capital
-		o_GuiC.KeyS.Value := (Capital != "") or (Dia = "") ? F_GuiCapitalKey(Key) : ""
+		o_GuiC.KeyS.Value := F_GuiCapitalKey(Key)	;also if character has no capital letter, so user can choose something else
 	}
 	v_GuiLastKey := Key, v_GuiLastDia := Dia
 	F_GuiUpdate()
@@ -479,33 +482,55 @@ F_GuiState()	;what can be done with the letter in the fields
 		,	State 	:= {Letter: F_GuiLetter(Key, F_GuiInputChar(Dia), KeyS, F_GuiInputChar(DiaS), Old.Source)}
 
 	State.IsChanged := !((Key == Old.Key) and (Dia == Old.Dia) and (KeyS == Old.KeyS) and (DiaS == Old.DiaS))
-	if (Trim(DiaS) != "") and (State.Letter.DiaS = "")
-		State.AddReason := State.ChangeReason := "Character with Shift: enter one character or its code, e.g. U+0104."
+	State.IsSecondWrong := (Trim(DiaS) != "") and (State.Letter.DiaS = "")
+	if (State.IsSecondWrong)
+		State.AddReason := State.ChangeReason := 'The second field "Shift after": enter one character or its code, e.g. U+0104.'
 	else
 	{
 		State.AddReason 	:= F_GuiCheckLetter(o_GuiConfig, State.Letter, 0)
 	,	State.ChangeReason 	:= F_GuiCheckLetter(o_GuiConfig, State.Letter, v_GuiRow)
 	}
 	State.CanAdd 		:= (State.IsChanged) and (State.AddReason = "")
-,	State.CanChange 	:= (v_GuiRow > 0) and (State.IsChanged) and (State.ChangeReason = "")
+	State.Target		:= (v_GuiRow > 0) and (State.ChangeReason = "") ? v_GuiRow : 0	;number of the letter which will be changed
+	if (!State.Target) and (!State.CanAdd)	;the same key as another letter in the list: it can be replaced
+		State.Target 	:= F_GuiFindReplaced(State)
+	State.CanChange 	:= (State.IsChanged) and (State.Target > 0)
 	return State
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiFindReplaced(State)	;number of the letter with the same key, if it is the only obstacle; 0 = there is none
+{
+	global	;assume-global mode of operation
+	local	i, Other
+
+	if (State.IsSecondWrong)
+		return 0
+	for i, Other in o_GuiConfig.Letters
+		if (Other.Key == State.Letter.Key) and (i != v_GuiRow)
+			return (F_GuiCheckLetter(o_GuiConfig, State.Letter, i) = "") ? i : 0
+	return 0
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_GuiUpdate()	;buttons and text below the fields
 {
 	global	;assume-global mode of operation
 	local	State := F_GuiState(), L := State.Letter, Reason := v_GuiRow ? State.ChangeReason : State.AddReason
+		,	NoCapital := (State.IsChanged) and (L.Dia != "") and (L.DiaS = "") and (StrLower(L.Dia) == L.Dia) and (L.KeyS != "") and (F_GuiCapitalChar(L.Dia) = "")
 
 	o_GuiC.Add.Enabled		:= State.CanAdd
 	o_GuiC.Change.Enabled	:= State.CanChange
 	o_GuiC.Remove.Enabled	:= v_GuiRow > 0
 	(State.CanChange and !State.CanAdd ? o_GuiC.Change : o_GuiC.Add).Opt("+Default")	;Enter in the fields: new key is added, the existing one is changed
 
-	if (Reason != "") and !(State.CanAdd)
+	if (State.CanChange) and (State.Target != v_GuiRow)
+		o_GuiC.Info.Text := "Key " . L.Key . " is already used in no. " . State.Target . ". Press Change to replace it." . (NoCapital ? " " . L.Dia . " has no capital letter." : "")
+	else if (Reason != "") and !(State.CanAdd)
 		o_GuiC.Info.Text := (State.IsChanged) or (!v_GuiRow) ? Reason : ""
+	else if (NoCapital)
+		o_GuiC.Info.Text := L.Dia . " has no capital letter. Leave the second field empty or choose a character with … (F4)."
 	else
 		o_GuiC.Info.Text := L.Key . "  →  " . F_GuiDescribe(L.Dia)
-			. (L.DiaS = "" ? "        (no version with Shift)" : "        " . L.KeyS . "  →  " . F_GuiDescribe(L.DiaS))
+			. (L.DiaS = "" ? "        (no version with Shift before)" : "        " . L.KeyS . "  →  " . F_GuiDescribe(L.DiaS))
 			. "        " . (State.CanAdd ? "(new)" : "(no. " . v_GuiRow . ")")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -523,17 +548,30 @@ F_GuiAdd(*)
 	F_GuiNewLetter()	;ready for the next one
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_GuiChange(*)
+F_GuiChange(*)	;returns true if the letter was changed
 {
 	global	;assume-global mode of operation
-	local	State := F_GuiState()
+	local	State := F_GuiState(), Old
 
 	if (!State.CanChange)
-		return
-	o_GuiConfig.Letters[v_GuiRow] := State.Letter
+		return false
+	Old := o_GuiConfig.Letters[State.Target]
+	if (State.Target != v_GuiRow)	;user did not choose this letter from the list
+		if (!F_GuiAsk("Key " . State.Letter.Key . " already exists in the list. Do you want to replace it?" . "`n`n"
+			. "Now:" . A_Tab . F_GuiDescribeLetter(Old) . "`n"
+			. "New:" . A_Tab . F_GuiDescribeLetter(State.Letter)))
+			return false
+	State.Letter.Source := Old.Source
+	o_GuiConfig.Letters[State.Target] := State.Letter
 	F_GuiFillList()
-	F_GuiSelect(v_GuiRow)
+	F_GuiSelect(State.Target)
 	o_GuiC.List.Focus()
+	return true
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_GuiDescribeLetter(L)	;"n → ń,  N → Ń"
+{
+	return L.Key . " → " . L.Dia . (L.DiaS = "" ? "" : ",  " . L.KeyS . " → " . L.DiaS)
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_GuiRemove(*)
@@ -603,7 +641,12 @@ F_GuiCanSave()	;asks about the letter which was entered, but not added to the li
 	global	;assume-global mode of operation
 	local	State := F_GuiState(), Reason
 
-	if (State.CanAdd or State.CanChange)
+	if (State.CanChange) and (State.Target != v_GuiRow)	;F_GuiChange asks about replacing
+	{
+		if (!F_GuiChange())
+			return false
+	}
+	else if (State.CanAdd or State.CanChange)
 	{
 		if (F_GuiAsk("Letter in the fields is not in the list yet. Save it, too?"))
 			(State.CanAdd) ? F_GuiAdd() : F_GuiChange()

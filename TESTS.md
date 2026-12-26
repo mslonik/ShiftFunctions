@@ -44,7 +44,7 @@ Before start: make a copy of *Polish.ini*, e.g. *Test.ini*, and use this copy. T
 | 3 | Alt + each underlined letter (without Save) | Correct control | |
 | 4 | List: Insert; type `u`, Tab, `U+016F`, Enter; `r`, Tab, `U+0159`, Enter | Two letters are added with capital ones, cursor is in Key | |
 | 5 | List: choose `r`, Delete; choose `u`, Enter, change the character, Enter | Letter is removed; letter is changed | |
-| 6 | Insert; key `a`, any character | Message that the key is already used, *Add next* is not active | |
+| 6 | Insert; key `n`, character `ȵ` (F4), then *Change*: answer No, again *Change*: answer Yes | `N` is filled in at once; information that `n` is already used; question with old and new letter; after Yes the letter on the list is replaced | |
 | 7 | Input level lower than output level, Alt+S | Red text; saving is blocked with explanation | |
 | 8 | Correct the level, Alt+S; type `u`, tap Shift in Notepad | Window is closed, new letter works at once | |
 | 9 | Repeat 4, 5 and 8 with mouse | The same | |
@@ -54,7 +54,7 @@ Before start: make a copy of *Polish.ini*, e.g. *Test.ini*, and use this copy. T
 | 13 | Compare the saved file with the copy *.bak* | Only changed parameters are different, comments are kept | |
 | 14 | Insert; key `a`, Tab, F4; choose `á` with arrows, Enter | List of characters for `a` with names; `á` and `Á` are in the fields | |
 | 15 | Insert; key `x`, press *…* with mouse, change the letter to `z`, double click `ž` | `x`, `ž`, `X`, `Ž` in the fields | |
-| 16 | Press the second *…* (beside *Character* for key with Shift), choose another character; open it again and press Esc | Only this field is changed; Esc changes nothing | |
+| 16 | Press the second *…* (in the part *Shift before*), choose another character; open it again and press Esc | Only this field is changed; Esc changes nothing | |
 | 17 | Start *ShiftFunctions.ahk* in a folder without .ini files (copy also *ShiftFunctions_Gui.ahk*), answer Yes | Question, then the window; application works after saving, exits after Cancel | |
 | 18 | The same, answer No | *.ahk*: application exits. *.exe*: examples are unpacked and one of them can be chosen | |
 | 19 | Start *.exe* in a folder with only one .ini file | This file is used and not changed, no other .ini files are added | |

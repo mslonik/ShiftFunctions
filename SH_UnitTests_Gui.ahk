@@ -175,7 +175,8 @@ Test_CapitalOf()
 	T_Eq(F_GuiCapitalKey("2") = "2", 0, "digit: key with Shift or nothing, but not the same")
 	T_Eq(F_GuiCapitalKey(""), "", "empty")
 	T_Eq(F_GuiCapitalChar("ą"), "Ą", "diacritic")
-	T_Eq(F_GuiCapitalChar("@"), "", "character without capital letter")
+	T_Eq(F_GuiCapitalChar("@") . F_GuiCapitalChar("ȵ"), "", "characters without capital letter")
+	T_Eq(F_GuiCapitalChar("ƞ") . F_GuiCapitalChar("ɦ") . F_GuiCapitalChar("ʂ"), "ȠꞪꟅ", "rare characters, also not known by Windows")
 }
 
 Test_CheckLetter()
@@ -186,7 +187,7 @@ Test_CheckLetter()
 	T_Eq(F_GuiCheckLetter(Config, F_GuiLetter("q", "@", "", ""), 0), "", "without capital letter")
 	T_Has(F_GuiCheckLetter(Config, F_GuiLetter("", "ć", "", ""), 0), "key", "no key")
 	T_Has(F_GuiCheckLetter(Config, F_GuiLetter("c", "", "", ""), 0), "character", "no character")
-	T_Has(F_GuiCheckLetter(Config, F_GuiLetter("c", "ć", "", "Ć"), 0), "Shift", "no key with Shift")
+	T_Has(F_GuiCheckLetter(Config, F_GuiLetter("c", "ć", "", "Ć"), 0), "Shift before", "no key with Shift")
 	T_Has(F_GuiCheckLetter(Config, F_GuiLetter("a", "á", "", ""), 0), "no. 1", "key is used")
 	T_Has(F_GuiCheckLetter(Config, F_GuiLetter("c", "ć", "A", "Ć"), 0), "no. 1", "key with Shift is used")
 	T_Has(F_GuiCheckLetter(Config, F_GuiLetter("c", "ć", "c", "Ć"), 0), "the same", "both keys are the same")
@@ -281,16 +282,109 @@ Test_Window_Change()
 	T_Eq(F_GuiIsChanged(), 1, "changed")
 }
 
-Test_Window_Duplicate_IsBlocked()
+T_OpenTwo()	;no. 1: a → ą, no. 2: n → ń; nothing is selected
+{
+	T_Open()
+	T_Fields("n", "ń")
+	F_GuiAdd()
+}
+
+Test_Window_ExistingKey_Replace()	;key is typed, letter is not selected in the list
+{
+	global
+	T_OpenTwo()
+	T_Fields("n", "ñ")
+	T_Eq(o_GuiC.Add.Enabled . o_GuiC.Change.Enabled, "01", "buttons")
+	T_Has(o_GuiC.Info.Text, "already used in no. 2", "explanation")
+	o_TestSpy.Answer := "No"
+	F_GuiChange()
+	T_Has(o_TestSpy.Messages[1], "Do you want to replace", "question")
+	T_Has(o_TestSpy.Messages[1], "ń", "old letter")
+	T_Has(o_TestSpy.Messages[1], "ñ", "new letter")
+	T_Eq(T_Letters(o_GuiConfig) . " " . T_FieldsText(), "aąAĄ nńNŃ nñNÑ", "answer No: nothing is changed, fields are kept")
+	o_TestSpy.Answer := "Yes"
+	F_GuiChange()
+	T_Eq(T_Letters(o_GuiConfig), "aąAĄ nñNÑ", "answer Yes: replaced")
+	T_Eq(v_GuiRow, 2, "replaced letter is selected")
+}
+
+Test_Window_ExistingKey_OtherLetterSelected()	;a is selected and n is typed over it: n is replaced, a stays
+{
+	global
+	T_OpenTwo()
+	F_GuiSelect(1)
+	T_Fields("n", "ñ")
+	T_Eq(o_GuiC.Add.Enabled . o_GuiC.Change.Enabled, "01", "buttons")
+	F_GuiChange()
+	T_Eq(T_Letters(o_GuiConfig), "aąAĄ nñNÑ", "letters")
+}
+
+Test_Window_SelectedLetter_NoQuestion()
+{
+	global
+	T_OpenTwo()
+	F_GuiSelect(2)
+	T_Fields("n", "ñ")
+	F_GuiChange()
+	T_Eq(o_TestSpy.Messages.Length . T_Letters(o_GuiConfig), "0aąAĄ nñNÑ", "changed at once")
+}
+
+Test_Window_ExistingKeyOnlyWithShift_IsBlocked()	;m cannot replace n
+{
+	global
+	T_OpenTwo()
+	T_Fields("m", "ń")
+	o_GuiC.KeyS.Value := "N"
+	F_GuiFieldChanged()
+	T_Eq(o_GuiC.Add.Enabled . o_GuiC.Change.Enabled, "00", "buttons")
+	T_Has(o_GuiC.Info.Text, "already used in no. 2", "reason")
+}
+
+Test_Window_CapitalKeyIsKept()	;ȵ has no capital letter, but N is still filled in
 {
 	global
 	T_Open()
 	F_GuiNewLetter()
-	T_Fields("a", "á")
-	T_Eq(o_GuiC.Add.Enabled . o_GuiC.Change.Enabled, "00", "buttons")
-	T_Has(o_GuiC.Info.Text, "already used in no. 1", "reason")
-	F_GuiAdd()
-	T_Eq(o_GuiConfig.Letters.Length, 1, "not added")
+	T_Fields("n", "ȵ")
+	T_Eq(T_FieldsText(), "nȵN", "fields")
+	T_Eq(o_GuiC.Add.Enabled, 1, "can be added without capital letter")
+	T_Has(o_GuiC.Info.Text, "ȵ has no capital letter", "hint")
+	F_GuiPick("DiaS")
+	T_Eq(o_GuiPickC.Letter.Value, "N", "capital letter can be chosen from the list")
+}
+
+Test_Window_ReplaceAndNoCapital_BothExplained()
+{
+	global
+	T_OpenTwo()
+	T_Fields("n", "ȵ")
+	T_Has(o_GuiC.Info.Text, "already used in no. 2", "key")
+	T_Has(o_GuiC.Info.Text, "ȵ has no capital letter", "capital letter")
+}
+
+Test_Window_Save_ReplaceQuestion()
+{
+	global
+	T_OpenTwo()
+	T_Fields("n", "ñ")
+	o_TestSpy.Answer := "No"
+	F_GuiSave()
+	T_Eq(o_TestSpy.Messages.Length . IsObject(o_Gui), "11", "answer No: one question, window is still open")
+	o_TestSpy.Answer := "Yes"
+	F_GuiSave()
+	T_Eq(IsObject(o_Gui) . T_IniValue(v_ConfigIni, "Diacritic", "Diacritic2"), "0{U+00F1}", "answer Yes: saved")
+}
+
+Test_Window_Labels()
+{
+	global
+	local Texts := "", Ctrl
+	T_Open()
+	for Ctrl in o_Gui
+		if (Ctrl.Type = "Text") or (Ctrl.Type = "GroupBox")
+			Texts .= StrReplace(Ctrl.Text, "&") . "|"
+	T_Has(Texts, "Diacritics: letters (Enter = edit, Delete = remove, Insert = new)|Key|Shift after|Shift before|Shift after|", "texts")
+	T_Eq(o_GuiC.List.GetText(0, 4), "Shift before", "column")
 }
 
 Test_Window_Remove()
@@ -314,7 +408,7 @@ Test_Window_CapitalsNotAutomatic()
 	o_GuiC.Auto.Value := 0
 	F_GuiNewLetter()
 	T_Fields("q", "@")
-	T_Eq(T_FieldsText(), "q@", "capital letters are empty")
+	T_Eq(T_FieldsText(), "q@", "both fields with Shift are empty")
 	F_GuiAdd()
 	T_Eq(o_GuiConfig.Letters.Length, 2, "added")
 }

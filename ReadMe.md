@@ -351,8 +351,10 @@ Choose *Configuration…* from the tray menu or enter the hotstring *sfconfig/*.
 Everything can be done with keyboard only or with keyboard and mouse:
 - *Tab* and *Alt* + underlined letter: go to a field or press a button; *Esc*: cancel.
 - List of letters: arrows = choose, *Enter* = edit, *Insert* = new letter, *Delete* = remove.
-- To add letters one after another: enter key, *Tab*, enter character, *Enter*. The letter is added and the fields are ready for the next one. Capital letters are filled in automatically.
-- Button *…* beside the field *Character* (or *F4* in this field) shows all Unicode characters based on the key, e.g. 34 characters for *a*, with their names. Choose one with arrows and *Enter* or with double click. To see characters of another letter, e.g. ź for the key *x*, change the letter at the top of this window.
+- Fields: *Key* and the character entered by *Shift after* it (a, Shift → ą); *Shift before* and its *Shift after* are the same for the capital letter (Shift, a → A, Shift → Ą).
+- To add letters one after another: enter key, *Tab*, enter character, *Enter*. The letter is added and the fields are ready for the next one. Capital letters are filled in automatically. Some characters, e.g. ȵ, have no capital letter: leave the field empty or choose another character.
+- If the key is already on the list, *Change* replaces its letter after confirmation.
+- Button *…* beside each field *Shift after* (or *F4* in this field) shows all Unicode characters based on the key, e.g. 34 characters for *a*, with their names. Choose one with arrows and *Enter* or with double click. To see characters of another letter, e.g. ź for the key *x*, change the letter at the top of this window.
 - It is also possible to enter the Unicode code of a character, e.g. *U+0105* for ą.
 
 Nothing is changed until *Save* is pressed. Then the new configuration is used at once. Comments and other parameters stay in the file and its previous version is saved with extension *.bak*. Shift functions are paused when this window is active.
