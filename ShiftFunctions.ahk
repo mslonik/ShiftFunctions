@@ -38,20 +38,6 @@ if (!FileExist("ShiftFunctions.ahk"))	;do not overwrite if already exists
 	FileInstall("ShiftFunctions.ahk", "ShiftFunctions.ahk")
 if (!FileExist("ShiftFunctions_Gui.ahk"))	;do not overwrite if already exists
 	FileInstall("ShiftFunctions_Gui.ahk", "ShiftFunctions_Gui.ahk")
-if (!FileExist("Czech.ini"))	;do not overwrite if already exists
-	FileInstall("Czech.ini", "Czech.ini")
-if (!FileExist("German1.ini"))	;do not overwrite if already exists
-	FileInstall("German1.ini", "German1.ini")
-if (!FileExist("German2.ini"))	;do not overwrite if already exists
-	FileInstall("German2.ini", "German2.ini")
-if (!FileExist("Norwegian.ini"))	;do not overwrite if already exists
-	FileInstall("Norwegian.ini", "Norwegian.ini")
-if (!FileExist("Polish.ini"))	;do not overwrite if already exists
-	FileInstall("Polish.ini", "Polish.ini")
-if (!FileExist("Slovakian1.ini"))	;do not overwrite if already exists
-	FileInstall("Slovakian1.ini", "Slovakian1.ini")
-if (!FileExist("Slovakian2.ini"))	;do not overwrite if already exists
-	FileInstall("Slovakian2.ini", "Slovakian2.ini")
 if (!FileExist("README.md"))	;do not overwrite if already exists
 	FileInstall("README.md", "README.md")
 ; - - - - - - - - - - - - - - - - Executable section, end - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -164,6 +150,9 @@ F_SetDefaults()	;default values of all global variables; called also by SH_UnitT
 ,	v_GuiEncoding		:= ""
 ,	v_GuiLastKey		:= ""
 ,	v_GuiLastDia		:= ""
+,	o_GuiPick			:= ""	;global object, window with characters
+,	o_GuiPickC		:= ""
+,	v_GuiPickField		:= ""	;"Dia" or "DiaS"
 ,	f_GuiPaused		:= false	;global flag, set when Shift functions are paused by active configuration window
 ,	v_OpenWindows		:= 0		;global variable, how many windows of this script (MsgBox, file selection) wait for user
 ,	o_MenuSendLevel	:= ""	;global object, submenu of Tray menu
@@ -904,6 +893,20 @@ F_SendDiacritic()
 		}
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_UnpackIniFiles()	;examples of configuration are packed only into executable; returns false if there are none
+{
+	if (!A_IsCompiled)
+		return false
+	FileInstall("Czech.ini", "Czech.ini")
+	FileInstall("German1.ini", "German1.ini")
+	FileInstall("German2.ini", "German2.ini")
+	FileInstall("Norwegian.ini", "Norwegian.ini")
+	FileInstall("Polish.ini", "Polish.ini")
+	FileInstall("Slovakian1.ini", "Slovakian1.ini")
+	FileInstall("Slovakian2.ini", "Slovakian2.ini")
+	return true
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_InputArguments()
 {
 	global	;assume-global mode of operation
@@ -924,9 +927,21 @@ F_InputArguments()
 			}
 		if (Counter = 0)
 		{
-			F_GuiStart()	;user can create configuration file
-			if (v_ConfigIni != "")
+			if (F_MsgBox(c_MB_I_AsteriskInfo + 4, A_ScriptName, "There is no configuration (.ini) file in the folder:"
+				. "`n`n"
+				. A_WorkingDir
+				. "`n`n"
+				. "Would you like to create it now in the configuration window?") = "Yes")
+			{
+				F_GuiStart()
+				if (v_ConfigIni != "")
+					return
+			}
+			else if (F_UnpackIniFiles())
+			{
+				F_SelectConfig()	;one of examples
 				return
+			}
 			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "No .ini file is specified and no .ini files are found within application directory."
 				. "`n`n"
 				. "Exiting with error code 1 (no .ini file specified or found).")

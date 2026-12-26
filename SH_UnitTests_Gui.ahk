@@ -524,7 +524,7 @@ Test_Window_TabOrder()
 		if (Hwnd = o_GuiC.Open.Hwnd)
 			break
 	}
-	T_Eq(Names, "Open New OverallStatus ShiftCapital ShiftDiacritics ShiftCapsLock SendLevel MinSendLevel List Key Dia KeyS DiaS Auto Add Change Remove Save SaveAs Cancel ", "order")
+	T_Eq(Names, "Open New OverallStatus ShiftCapital ShiftDiacritics ShiftCapsLock SendLevel MinSendLevel List Key Dia PickDia KeyS DiaS PickDiaS Auto Add Change Remove Save SaveAs Cancel ", "order")
 }
 
 Test_Window_AltLetters()
@@ -559,12 +559,182 @@ Test_Window_Hotstring()
 	T_Eq(IsObject(o_Gui), 1, "window")
 }
 
-Test_Start_NoIniFile_OpensWindow()
+Test_Start_NoIniFile_Yes()
 {
 	global
 	F_InputArguments()
+	T_Has(o_TestSpy.Messages[1], "configuration window", "question")
 	T_Eq(IsObject(o_Gui), 1, "window")
 	T_Eq(o_TestSpy.Exits[1], 1, "exit if nothing was saved")
+}
+
+Test_Start_NoIniFile_No()
+{
+	global
+	o_TestSpy.Answer := "No"
+	F_InputArguments()
+	T_Eq(IsObject(o_Gui), 0, "no window")
+	T_Eq(o_TestSpy.Exits[1], 1, "exit")
+}
+
+Test_Start_IniFileExists_NoQuestion()	;file is used and nothing is added to the folder
+{
+	global
+	local Count := 0
+	T_Ini("my.ini")
+	F_InputArguments()
+	T_Eq(v_ConfigIni . IsObject(o_Gui) . o_TestSpy.Exits.Length, "my.ini00", "file is used")
+	Loop Files, "*.*"
+		Count++
+	T_Eq(Count, 1, "number of files")
+}
+
+; - - - - - - - - - - - - - - WINDOW WITH CHARACTERS - - - - - - - - - - - - - -
+T_Join(List)
+{
+	Result := ""
+	for Item in List
+		Result .= Item
+	return Result
+}
+
+Test_Related_Characters()
+{
+	for Pair in [["a", "ąáàâãäåæ"], ["A", "ĄÁÆ"], ["l", "łĺľ"], ["z", "źżž"], ["o", "óöőøœ"], ["s", "śšß"], ["e", "ęěé€"], ['"', "„”"], ["2", "²"]]
+		Loop Parse, Pair[2]
+			T_Eq(InStr(T_Join(F_GuiRelated(Pair[1])), A_LoopField, true) > 0, 1, A_LoopField . " for key " . Pair[1])
+	T_Eq(F_GuiRelated("").Length . F_GuiRelated("ą").Length, "00", "no characters")
+}
+
+Test_Related_AllShippedDiacriticsAreKnown()	;everything used in shipped files can be found, also when key is different, e.g. x → ź
+{
+	Loop Files, A_ScriptDir . "\*.ini"
+		for L in F_GuiParseIni(T_Read(A_LoopFileFullPath)).Letters
+			for Char in [L.Dia, L.DiaS]
+				if (Char != "") and (Ord(Char) > 127)
+					T_Eq(F_GuiBaseOf(Char) != "", 1, A_LoopFileName . ": " . Char)
+}
+
+Test_Related_BaseOf()
+{
+	T_Eq(F_GuiBaseOf("ź") . F_GuiBaseOf("Ź") . F_GuiBaseOf("ß") . F_GuiBaseOf("b") . F_GuiBaseOf(""), "zZs", "base characters")
+}
+
+Test_Related_NoDuplicates()
+{
+	for Base in ["a", "e", "o", "s", "O", "$"]
+	{
+		All := T_Join(F_GuiRelated(Base))
+		Loop Parse, All
+			T_Eq(InStr(All, A_LoopField, true), A_Index, Base . ": " . A_LoopField . " is only once")
+	}
+}
+
+Test_Pick_ForKey()
+{
+	global
+	T_Open()
+	F_GuiNewLetter()
+	o_GuiC.Key.Value := "e"
+	F_GuiFieldChanged()
+	F_GuiPick("Dia")
+	T_Eq(o_GuiPickC.Letter.Value, "e", "characters for the key")
+	T_Eq(o_GuiPickC.List.GetCount(), F_GuiRelated("e").Length, "all characters")
+	T_Has(o_GuiPickC.List.GetText(1, 2) . o_GuiPickC.List.GetText(1, 3), "U+00E8Latin Small Letter E With Grave", "code and name")
+	T_PickSelect("ę")
+	F_GuiPickOk()
+	T_Eq(IsObject(o_GuiPick), 0, "window is closed")
+	T_Eq(T_FieldsText(), "eęEĘ", "character and capital letters")
+	T_Eq(o_GuiC.Add.Enabled, 1, "can be added")
+}
+
+T_PickSelect(Char)
+{
+	Loop o_GuiPickC.List.GetCount()
+		if (o_GuiPickC.List.GetText(A_Index, 1) == Char)
+			o_GuiPickC.List.Modify(A_Index, "Select Focus")
+}
+
+Test_Pick_CapitalOnly()	;button beside the second field changes only this field
+{
+	global
+	T_Open()
+	F_GuiPick("DiaS")
+	T_Eq(o_GuiPickC.Letter.Value, "A", "capital letters")
+	T_Eq(o_GuiPickC.List.GetText(o_GuiPickC.List.GetNext(), 1), "Ą", "current character is selected")
+	T_PickSelect("Á")
+	F_GuiPickOk()
+	T_Eq(T_FieldsText(), "aąAÁ", "fields")
+}
+
+Test_Pick_KeyIsNotBase()	;x → ź: characters of z are shown
+{
+	global
+	T_Open()
+	F_GuiNewLetter()
+	T_Fields("x", "ź")
+	F_GuiPick("Dia")
+	T_Eq(o_GuiPickC.Letter.Value . o_GuiPickC.List.GetText(o_GuiPickC.List.GetNext(), 1), "zź", "character is found")
+}
+
+Test_Pick_OtherBase()
+{
+	global
+	T_Open()
+	F_GuiNewLetter()
+	o_GuiC.Key.Value := "x"
+	F_GuiFieldChanged()
+	F_GuiPick("Dia")
+	o_GuiPickC.Letter.Value := "z"
+	F_GuiPickFill()
+	T_PickSelect("ź")
+	F_GuiPickOk()
+	T_Eq(T_FieldsText(), "xźXŹ", "fields")
+}
+
+Test_Pick_NoCharacters()
+{
+	global
+	T_Open()
+	F_GuiNewLetter()
+	F_GuiPick("Dia")
+	T_Eq(o_GuiPickC.List.GetCount() . o_GuiPickC.Ok.Enabled, "00", "nothing to choose")
+	F_GuiPickOk()
+	T_Eq(IsObject(o_GuiPick), 1, "still open")
+}
+
+Test_Pick_Cancel()
+{
+	global
+	T_Open()
+	F_GuiPick("Dia")
+	T_PickSelect("á")
+	F_GuiPickClose()
+	T_Eq(IsObject(o_GuiPick) . T_FieldsText(), "0aąAĄ", "nothing is changed")
+	T_Eq(DllCall("IsWindowEnabled", "Ptr", o_Gui.Hwnd), 1, "configuration window can be used again")
+}
+
+Test_Pick_InputIsStillPaused()
+{
+	global
+	T_Open()
+	F_GuiOnActivate(1, 0, 6, o_Gui.Hwnd)
+	F_GuiPick("Dia")
+	F_GuiOnActivate(0, 0, 6, o_Gui.Hwnd)
+	F_GuiOnActivate(1, 0, 6, o_GuiPick.Hwnd)
+	T_Eq(v_InputH.InProgress, 0, "window with characters is active")
+	F_GuiPickClose()
+	F_GuiOnActivate(1, 0, 6, o_Gui.Hwnd)
+	F_GuiCancel()
+	T_Eq(v_InputH.InProgress . v_OpenWindows, "10", "everything is closed")
+}
+
+Test_Pick_F4()
+{
+	global
+	T_Open()
+	T_Eq(F_GuiOnKey(0x73, 0, 0x100, o_GuiC.DiaS.Hwnd), 0, "F4 is processed")
+	T_Eq(IsObject(o_GuiPick) . v_GuiPickField, "1DiaS", "window for the correct field")
 }
 
 ; - - - - - - - - - - - - - - TESTED SCRIPT - - - - - - - - - - - - - -

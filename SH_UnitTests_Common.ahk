@@ -125,6 +125,8 @@ T_TearDown()
 	global
 	if (IsObject(v_InputH))	;F_SetDefaults called by a test clears it
 		v_InputH.Stop()
+	if (IsObject(o_GuiPick))
+		o_GuiPick.Destroy()
 	if (IsObject(o_Gui))
 		o_Gui.Destroy()
 	SetTimer(F_ShiftTimerElapsed, 0)

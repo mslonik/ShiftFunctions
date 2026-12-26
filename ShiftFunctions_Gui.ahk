@@ -233,7 +233,7 @@ F_GuiCheckLetter(Config, Letter, Self)	;returns reason why the letter is not cor
 	if (Letter.Key = "")
 		return "Enter a key."
 	if (Letter.Dia = "")
-		return "Enter one character or its code, e.g. U+0105."
+		return "Enter one character or its code, e.g. U+0105, or press … (F4) to choose it."
 	if (Letter.DiaS != "") and (Letter.KeyS = "")
 		return "Enter a key with Shift."
 	if (Letter.DiaS != "") and (Letter.KeyS == Letter.Key)
@@ -330,11 +330,13 @@ F_GuiCreate()	;order of controls = order of Tab key; each Alt + letter (&) can b
 	o_Gui.AddText("xm+12 y480 w34", "&Key")
 	o_GuiC.Key 			:= o_Gui.AddEdit("x+4 yp-4 w44 Limit1 Center vKey")
 	o_Gui.AddText("x+12 yp+4 w62", "C&haracter")
-	o_GuiC.Dia 			:= o_Gui.AddEdit("x+4 yp-4 w82 vDia")
-	o_Gui.AddText("x+18 yp+4 w92", "Ke&y with Shift")
+	o_GuiC.Dia 			:= o_Gui.AddEdit("x+4 yp-4 w60 vDia")
+	o_GuiC.PickDia 		:= o_Gui.AddButton("x+4 yp w28 hp vPickDia", "…")
+	o_Gui.AddText("x+14 yp+4 w92", "Ke&y with Shift")
 	o_GuiC.KeyS 			:= o_Gui.AddEdit("x+4 yp-4 w44 Limit1 Center vKeyS")
 	o_Gui.AddText("x+12 yp+4 w62", "Charac&ter")
-	o_GuiC.DiaS 			:= o_Gui.AddEdit("x+4 yp-4 w82 vDiaS")
+	o_GuiC.DiaS 			:= o_Gui.AddEdit("x+4 yp-4 w60 vDiaS")
+	o_GuiC.PickDiaS 		:= o_Gui.AddButton("x+4 yp w28 hp vPickDiaS", "…")
 	o_GuiC.Auto 			:= o_Gui.AddCheckbox("xm+12 y514 Checked vAuto", "Fill in ca&pital letters automatically")
 	o_GuiC.Add 			:= o_Gui.AddButton("x352 y509 w96 Default vAdd", "&Add next")
 	o_GuiC.Change 			:= o_Gui.AddButton("x+6 yp w90 vChange", "Chan&ge")
@@ -355,6 +357,8 @@ F_GuiCreate()	;order of controls = order of Tab key; each Alt + letter (&) can b
 	o_GuiC.Dia.OnEvent("Change", F_GuiFieldChanged)
 	o_GuiC.KeyS.OnEvent("Change", F_GuiFieldChanged)
 	o_GuiC.DiaS.OnEvent("Change", F_GuiFieldChanged)
+	o_GuiC.PickDia.OnEvent("Click", (*) => F_GuiPick("Dia"))
+	o_GuiC.PickDiaS.OnEvent("Click", (*) => F_GuiPick("DiaS"))
 	o_GuiC.Add.OnEvent("Click", F_GuiAdd)
 	o_GuiC.Change.OnEvent("Click", F_GuiChange)
 	o_GuiC.Remove.OnEvent("Click", F_GuiRemove)
@@ -689,13 +693,20 @@ F_GuiPause(State)	;Shift functions would change what is typed in the fields, so 
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_GuiOnActivate(wParam, lParam, Msg, Hwnd)
 {
-	if (IsObject(o_Gui)) and (Hwnd = o_Gui.Hwnd)
+	if (IsObject(o_Gui)) and (Hwnd = o_Gui.Hwnd) or (IsObject(o_GuiPick)) and (Hwnd = o_GuiPick.Hwnd)
 		F_GuiPause((wParam & 0xFFFF) != 0)
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_GuiOnKey(wParam, lParam, Msg, Hwnd)	;keys of the list; 0 = key is processed here
+F_GuiOnKey(wParam, lParam, Msg, Hwnd)	;additional keys of controls; 0 = key is processed here
 {
-	if (!IsObject(o_Gui)) or (Hwnd != o_GuiC.List.Hwnd)
+	if (!IsObject(o_Gui))
+		return
+	if (wParam = 0x73) and (Hwnd = o_GuiC.Dia.Hwnd or Hwnd = o_GuiC.DiaS.Hwnd)	;F4, the same as button beside the field
+	{
+		F_GuiPick(Hwnd = o_GuiC.Dia.Hwnd ? "Dia" : "DiaS")
+		return 0
+	}
+	if (Hwnd != o_GuiC.List.Hwnd)
 		return
 	Switch wParam
 	{
@@ -715,4 +726,245 @@ F_GuiStart()	;application was started without any .ini file: wait until user cre
 	if (!IsObject(o_TestSpy))
 		while (IsObject(o_Gui))
 			Sleep(100)
+}
+
+; - - - - - - - - - - - - - - WINDOW WITH CHARACTERS - - - - - - - - - - - - - -
+F_GuiPick(Field)	;choose character for the field "Dia" or "DiaS" of configuration window
+{
+	global	;assume-global mode of operation
+	local	Current := F_GuiInputChar(o_GuiC.%Field%.Value), Other := F_GuiInputChar(o_GuiC.Dia.Value), Base := F_GuiBaseOf(Current)
+
+	if (Base = "")	;there is no character yet: use the key; in case of x → ź the capital letter is looked for in Z
+		Base := (Field = "Dia") ? o_GuiC.Key.Value : StrUpper(F_GuiBaseOf(Other) != "" ? F_GuiBaseOf(Other) : o_GuiC.Key.Value)
+	v_GuiPickField := Field
+	o_GuiPick := Gui("+Owner" . o_Gui.Hwnd, "ShiftFunctions: choose character")
+	o_GuiPickC := {}
+	o_GuiPick.SetFont("s10", "Segoe UI")
+	o_GuiPick.MarginX := 14, o_GuiPick.MarginY := 12
+	o_GuiPick.AddText("xm ym+4", "&Characters based on")
+	o_GuiPickC.Letter 		:= o_GuiPick.AddEdit("x+8 yp-4 w44 Limit1 Center", Base)
+	o_GuiPickC.Info 		:= o_GuiPick.AddText("x+12 yp+4 w290")
+	o_GuiPick.SetFont("s13")
+	o_GuiPickC.List 		:= o_GuiPick.AddListView("xm y+14 w640 r12 -Multi Grid NoSort NoSortHdr", ["Character", "Code", "Name"])
+	o_GuiPick.SetFont("s10")
+	o_GuiPickC.List.ModifyCol(1, "95 Center"), o_GuiPickC.List.ModifyCol(2, 85), o_GuiPickC.List.ModifyCol(3, 432)
+	o_GuiPickC.Ok 			:= o_GuiPick.AddButton("xm+418 y+12 w106 Default", "OK")
+	o_GuiPickC.Cancel 		:= o_GuiPick.AddButton("x+10 yp w106", "Cancel")
+	o_GuiPickC.Letter.OnEvent("Change", F_GuiPickFill)
+	o_GuiPickC.List.OnEvent("DoubleClick", F_GuiPickOk)
+	o_GuiPickC.Ok.OnEvent("Click", F_GuiPickOk)
+	o_GuiPickC.Cancel.OnEvent("Click", F_GuiPickClose)
+	o_GuiPick.OnEvent("Close", F_GuiPickClose)
+	o_GuiPick.OnEvent("Escape", F_GuiPickClose)
+	F_GuiPickFill()
+	F_GuiPickSelect(Current)
+	o_Gui.Opt("+Disabled")	;until this window is closed
+	o_GuiPick.Show(IsObject(o_TestSpy) ? "Hide" : "")
+	(o_GuiPickC.List.GetCount() ? o_GuiPickC.List : o_GuiPickC.Letter).Focus()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_GuiPickFill(*)	;event
+{
+	global	;assume-global mode of operation
+	local	Char, Count
+
+	o_GuiPickC.List.Opt("-Redraw")
+	o_GuiPickC.List.Delete()
+	for Char in F_GuiRelated(o_GuiPickC.Letter.Value)
+		o_GuiPickC.List.Add(, Char, Format("U+{:04X}", Ord(Char)), F_GuiCharName(Char))
+	o_GuiPickC.List.Opt("+Redraw")
+	Count := o_GuiPickC.List.GetCount()
+	if (Count)
+		o_GuiPickC.List.Modify(1, "Select Focus")
+	o_GuiPickC.Ok.Enabled := Count > 0
+	o_GuiPickC.Info.Text := (o_GuiPickC.Letter.Value = "") ? "Enter a letter, e.g. a." : Count ? Count . " characters" : "No characters. Enter another letter."
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_GuiPickSelect(Char)
+{
+	global	;assume-global mode of operation
+
+	Loop o_GuiPickC.List.GetCount()
+		if (o_GuiPickC.List.GetText(A_Index, 1) == Char)
+			o_GuiPickC.List.Modify(A_Index, "Select Focus Vis")
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_GuiPickOk(*)
+{
+	global	;assume-global mode of operation
+	local	Row := o_GuiPickC.List.GetNext(), Char
+
+	if (!Row)
+		return
+	Char := o_GuiPickC.List.GetText(Row, 1)
+	F_GuiPickClose()
+	o_GuiC.%v_GuiPickField%.Value := Char
+	if (v_GuiPickField = "DiaS") and (o_GuiC.KeyS.Value = "")
+		o_GuiC.KeyS.Value := F_GuiCapitalKey(o_GuiC.Key.Value)
+	F_GuiFieldChanged()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_GuiPickClose(*)
+{
+	global	;assume-global mode of operation
+	local	Window := o_GuiPick
+
+	o_Gui.Opt("-Disabled")	;before the window is closed, otherwise Windows activates another application
+	o_GuiPick := ""
+	Window.Destroy()
+	o_GuiC.%v_GuiPickField%.Focus()
+	return true
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_GuiCharName(Char)	;name from Windows, e.g. "Latin Small Letter A With Ogonek"
+{
+	Name := Buffer(1024, 0)
+	try	;it is only additional information
+		DllCall("getuname\GetUName", "UShort", Ord(Char), "Ptr", Name, "Int")
+	return StrGet(Name, "UTF-16")
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_GuiBaseOf(Char)	;"ź" → "z", "" if it is not known
+{
+	if (Char != "")
+		for Base, Characters in F_GuiCharacters()
+			if (InStr(Characters, Char, true))
+				return Base
+	return ""
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_GuiRelated(Base)	;"a" → ["à", "á", …]
+{
+	return StrSplit(F_GuiCharacters().Get(Base, ""))
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_GuiCharacters()	;base character → characters made from it. Generated from Unicode Character Database 16.0 (letters "… WITH …" and letters with accents), completed manually with ligatures and symbols.
+{
+	static Characters := Map(
+		"!", "¡",
+		'"', "„”“«»",
+		"$", "€£¥¢§",
+		"%", "‰",
+		"'", "‚’‘‹›",
+		"*", "×•",
+		"+", "±",
+		"-", "–—",
+		".", "…·•",
+		"/", "÷",
+		"0", "°",
+		"1", "¹½¼",
+		"2", "²",
+		"3", "³¾",
+		"<", "≤«‹",
+		"=", "≠≈",
+		">", "≥»›",
+		"?", "¿",
+		"A", "ÀÁÂÃÄÅĀĂĄǍǞǠǺȀȂȦȺḀẠẢẤẦẨẪẬẮẰẲẴẶÆ",
+		"B", "ƁƂɃḂḄḆꞖ",
+		"C", "ÇĆĈĊČƇȻḈꞒꟄ",
+		"D", "ĎĐƊƋḊḌḎḐḒꟇÐ",
+		"E", "ÈÉÊËĒĔĖĘĚȄȆȨɆḔḖḘḚḜẸẺẼẾỀỂỄỆƏŒ",
+		"F", "ƑḞꞘ",
+		"G", "ĜĞĠĢƓǤǦǴḠꞠ",
+		"H", "ĤĦȞḢḤḦḨḪⱧꞪ",
+		"I", "ÌÍÎÏĨĪĬĮİƗǏȈȊḬḮỈỊĲ",
+		"J", "ĴɈꞲ",
+		"K", "ĶƘǨḰḲḴⱩꝀꝂꝄꞢ",
+		"L", "ĹĻĽĿŁȽḶḸḺḼⱠⱢꝈꞭ",
+		"M", "ḾṀṂⱮ",
+		"N", "ÑŃŅŇƝǸȠṄṆṈṊꞐꞤŊ",
+		"O", "ÒÓÔÕÖØŌŎŐƟƠǑǪǬǾȌȎȪȬȮȰṌṎṐṒỌỎỐỒỔỖỘỚỜỞỠỢꝊꝌŒ",
+		"P", "ƤṔṖⱣꝐꝒꝔ",
+		"Q", "ꝖꝘ",
+		"R", "ŔŖŘȐȒɌṘṚṜṞⱤꞦ",
+		"S", "ŚŜŞŠȘṠṢṤṦṨⱾꞨꟅꟉꟌẞ",
+		"T", "ŢŤŦƬƮȚȾṪṬṮṰÞ",
+		"U", "ÙÚÛÜŨŪŬŮŰŲƯǓǕǗǙǛȔȖṲṴṶṸṺỤỦỨỪỬỮỰꞸ",
+		"V", "ƲṼṾꝞ",
+		"W", "ŴẀẂẄẆẈⱲ",
+		"X", "ẊẌ",
+		"Y", "ÝŶŸƳȲɎẎỲỴỶỸỾ",
+		"Z", "ŹŻŽƵȤẐẒẔⱫⱿꟆ",
+		"a", "àáâãäåāăąǎǟǡǻȁȃȧᶏḁẚạảấầẩẫậắằẳẵặⱥæª",
+		"b", "ƀƃɓᵬᶀḃḅḇꞗ",
+		"c", "çćĉċčƈȼɕḉꞓꞔ©¢",
+		"d", "ďđƌȡɖɗᵭᶁᶑḋḍḏḑḓꟈð",
+		"e", "èéêëēĕėęěȅȇȩɇᶒḕḗḙḛḝẹẻẽếềểễệⱸꬴəœ€",
+		"f", "ƒᵮᶂḟꞙ",
+		"g", "ĝğġģǥǧǵɠᶃḡꞡ",
+		"h", "ĥħȟɦḣḥḧḩḫẖⱨꞕ",
+		"i", "ìíîïĩīĭįǐȉȋɨᶖḭḯỉịıĳ",
+		"j", "ĵǰɉʝ",
+		"k", "ķƙǩᶄḱḳḵⱪꝁꝃꝅꞣ",
+		"l", "ĺļľŀłƚȴɫɬɭᶅḷḹḻḽⱡꝉꞎꬷꬸꬹ£",
+		"m", "ɱᵯᶆḿṁṃꬺ",
+		"n", "ñńņňƞǹȵɲɳᵰᶇṅṇṉṋꞑꞥꬻŋ№",
+		"o", "òóôõöøōŏőơǒǫǭǿȍȏȫȭȯȱṍṏṑṓọỏốồổỗộớờởỡợⱺꝋꝍœº",
+		"p", "ƥᵱᵽᶈṕṗꝑꝓꝕ¶",
+		"q", "ɋʠꝗꝙ",
+		"r", "ŕŗřȑȓɍɼɽɾᵲᵳᶉṙṛṝṟꞧꭉ®",
+		"s", "śŝşšșȿʂᵴᶊṡṣṥṧṩꞩꟊꟍßſ§",
+		"t", "ţťŧƫƭțȶʈᵵṫṭṯṱẗⱦþ™",
+		"u", "ùúûüũūŭůűųưǔǖǘǚǜȕȗᶙṳṵṷṹṻụủứừửữựꞹꭎꭒµ",
+		"v", "ʋᶌṽṿⱱⱴꝟ",
+		"w", "ŵẁẃẅẇẉẘⱳ",
+		"x", "ᶍẋẍꭖꭗꭘꭙ",
+		"y", "ýÿŷƴȳɏẏẙỳỵỷỹỿꭚ¥",
+		"z", "źżžƶȥɀʐʑᵶᶎẑẓẕⱬ",
+		"Æ", "ǢǼ",
+		"æ", "ǣǽ",
+		"ſ", "ẛ",
+		"Ʒ", "Ǯ",
+		"ʒ", "ǯ",
+		"Α", "ΆἈἉἊἋἌἍἎἏᾸᾹᾺΆ",
+		"Ε", "ΈἘἙἚἛἜἝῈΈ",
+		"Η", "ΉἨἩἪἫἬἭἮἯῊΉ",
+		"Ι", "ΊΪἸἹἺἻἼἽἾἿῘῙῚΊ",
+		"Ο", "ΌὈὉὊὋὌὍῸΌ",
+		"Ρ", "Ῥ",
+		"Υ", "ΎΫὙὛὝὟῨῩῪΎ",
+		"Ω", "ΏὨὩὪὫὬὭὮὯῺΏ",
+		"α", "άἀἁἂἃἄἅἆἇὰάᾀᾁᾂᾃᾄᾅᾆᾇᾰᾱᾲᾳᾴᾶᾷ",
+		"ε", "έἐἑἒἓἔἕὲέ",
+		"η", "ήἠἡἢἣἤἥἦἧὴήᾐᾑᾒᾓᾔᾕᾖᾗῂῃῄῆῇ",
+		"ι", "ΐίϊἰἱἲἳἴἵἶἷὶίῐῑῒΐῖῗ",
+		"ο", "όὀὁὂὃὄὅὸό",
+		"ρ", "ῤῥ",
+		"υ", "ΰϋύὐὑὒὓὔὕὖὗὺύῠῡῢΰῦῧ",
+		"ω", "ώὠὡὢὣὤὥὦὧὼώᾠᾡᾢᾣᾤᾥᾦᾧῲῳῴῶῷ",
+		"ϒ", "ϓϔ",
+		"І", "Ї",
+		"А", "ӐӒ",
+		"Г", "Ѓ",
+		"Е", "ЀЁӖ",
+		"Ж", "ӁӜ",
+		"З", "Ӟ",
+		"И", "ЍЙӢӤ",
+		"К", "Ќ",
+		"О", "Ӧ",
+		"У", "ЎӮӰӲ",
+		"Ч", "Ӵ",
+		"Ы", "Ӹ",
+		"Э", "Ӭ",
+		"а", "ӑӓ",
+		"г", "ѓ",
+		"е", "ѐёӗ",
+		"ж", "ӂӝ",
+		"з", "ӟ",
+		"и", "йѝӣӥ",
+		"к", "ќ",
+		"о", "ӧ",
+		"у", "ўӯӱӳ",
+		"ч", "ӵ",
+		"ы", "ӹ",
+		"э", "ӭ",
+		"і", "ї",
+		"Ѵ", "Ѷ",
+		"ѵ", "ѷ",
+		"Ә", "Ӛ",
+		"ә", "ӛ",
+		"Ө", "Ӫ",
+		"ө", "ӫ"
+	)
+	return Characters
 }

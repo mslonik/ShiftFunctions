@@ -52,4 +52,9 @@ Before start: make a copy of *Polish.ini*, e.g. *Test.ini*, and use this copy. T
 | 11 | *Save as new file…*, then *Open…* and *New…* | New file is created and used; other file is displayed; empty window | |
 | 12 | Open the window, click Notepad, type `a`, tap Shift; go back to the window, type in its fields | Functions work in Notepad and are paused in the window | |
 | 13 | Compare the saved file with the copy *.bak* | Only changed parameters are different, comments are kept | |
-| 14 | Start *ShiftFunctions.ahk* in a folder without .ini files (copy also *ShiftFunctions_Gui.ahk*) | Window is opened; application works after saving, exits after Cancel | |
+| 14 | Insert; key `a`, Tab, F4; choose `á` with arrows, Enter | List of characters for `a` with names; `á` and `Á` are in the fields | |
+| 15 | Insert; key `x`, press *…* with mouse, change the letter to `z`, double click `ž` | `x`, `ž`, `X`, `Ž` in the fields | |
+| 16 | Press the second *…* (beside *Character* for key with Shift), choose another character; open it again and press Esc | Only this field is changed; Esc changes nothing | |
+| 17 | Start *ShiftFunctions.ahk* in a folder without .ini files (copy also *ShiftFunctions_Gui.ahk*), answer Yes | Question, then the window; application works after saving, exits after Cancel | |
+| 18 | The same, answer No | *.ahk*: application exits. *.exe*: examples are unpacked and one of them can be chosen | |
+| 19 | Start *.exe* in a folder with only one .ini file | This file is used and not changed, no other .ini files are added | |
