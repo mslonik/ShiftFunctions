@@ -28,4 +28,5 @@ Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* (all tests
 | 20 | Start with `-scdisable`, `-sddisable`, `-sldisable` | Chosen function is disabled | | |
 | 21 | `sfstop/` | Application exits | | |
 | 22 | German1.ini with German layout: type `#`, `+` | `#+` | | |
-| 23 | Everyday work for one day, together with Hotstrings application | No problems | | |
+| 23 | Tray menu: click the status (all DISABLED), `sfsave/`, Reload from the Tray menu, then click one function | After restart all are DISABLED; after the click this function and the status are ENABLED and it works | | |
+| 24 | Everyday work for one day, together with Hotstrings application | No problems | | |

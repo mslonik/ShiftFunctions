@@ -370,20 +370,29 @@ F_Help()
 		. "sfldisable/" . A_Tab .		"disable" . A_Space . "shift CapsLock"			. "`n"
 		. "sflenable/" . A_Tab .			"enable"	. A_Space . "shift CapsLock"			. "`n"
 		. "sfltoggle/" . A_Tab .			"toggle"	. A_Space . "shift CapsLock"			. "`n"
-		. "sfsave/"	. A_Tab .			"save"	. A_Space . "configuratio to file"		. "`n"
+		. "sfsave/" . A_Tab . A_Tab .		"save"	. A_Space . "configuration to file"		. "`n"
 		. "`n`n"
 		. "To cancel immediately Shift behaviour just hit either Control, Esc, Backspace.")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_SetOverallStatus(Status)	;the only place where overall status and InputHook are switched together
+{
+	global	;assume-global mode of operation
+
+	f_ShiftFunctions := Status
+	if (Status)
+		v_InputH.Start()
+	else
+		v_InputH.Stop()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_sfendis(WhatToDo)
 {
 	global	;assume-globa mode of operation
 
-	f_ShiftFunctions := WhatToDo
-	if (WhatToDo)
-		v_InputH.Start()
-	else
-		v_InputH.Stop()
+	F_SetOverallStatus(WhatToDo)
+	if (WhatToDo) and (!f_Capital) and (!f_Diacritics) and (!f_CapsLock)	;otherwise application would be enabled, but without any working function
+		f_Capital := f_Diacritics := f_CapsLock := true
 
 	F_MenuRefresh()
 	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is" . A_Space . (WhatToDo ? "ENABLED" : "DISABLED") . ".")
@@ -397,14 +406,20 @@ F_sfparamToggle(ItemName, ItemPos, MenuName)
 	{
 		Case 3:
 			f_Capital := !f_Capital
+			if (f_Capital)	;function can work only if InputHook is running
+				F_SetOverallStatus(true)
 			F_MenuRefresh()
 			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "Capital" . ":"  . A_Tab . (f_Capital ? "ENABLED" : "DISABLED"))
 		Case 4:
 			f_Diacritics := !f_Diacritics
+			if (f_Diacritics)	;function can work only if InputHook is running
+				F_SetOverallStatus(true)
 			F_MenuRefresh()
 			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "Diacritics" . ":"  . A_Tab . (f_Diacritics ? "ENABLED" : "DISABLED"))
 		Case 5:
 			f_CapsLock := !f_CapsLock
+			if (f_CapsLock)	;function can work only if InputHook is running
+				F_SetOverallStatus(true)
 			F_MenuRefresh()
 			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "CapsLock" . ":"  . A_Tab . (f_CapsLock ? "ENABLED" : "DISABLED"))
 	}
@@ -422,6 +437,8 @@ F_sfparamendis(WhatNext, WhichVariable, FunctionName)
 	global	;assume-globa mode of operation
 
 	%WhichVariable% := WhatNext
+	if (WhatNext)	;function can work only if InputHook is running
+		F_SetOverallStatus(true)
 	F_MenuRefresh()
 	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, FunctionName . A_Space . "is" . A_Space . (%WhichVariable% ? "ENABLED" : "DISABLED"))
 }
@@ -444,11 +461,7 @@ F_Toggle()
 ,	f_Capital			:= f_ShiftFunctions
 ,	f_Diacritics		:= f_ShiftFunctions
 ,	f_CapsLock		:= f_ShiftFunctions
-	if (f_ShiftFunctions)
-		v_InputH.Start()
-	else
-		v_InputH.Stop()
-
+	F_SetOverallStatus(f_ShiftFunctions)
 	F_MenuRefresh()
 	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is" . A_Space . (f_ShiftFunctions ? "ENABLED" : "DISABLED") . ".")
 }
@@ -641,10 +654,7 @@ F_ChangeConfig()	;from Tray menu, when application is already running
 	v_ConfigIni := FileName
 	F_ReadIni()
 	v_InputH.MinSendLevel := c_InputSL
-	if (f_ShiftFunctions)
-		v_InputH.Start()
-	else
-		v_InputH.Stop()
+	F_SetOverallStatus(f_ShiftFunctions)
 	F_MenuRefresh()
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 

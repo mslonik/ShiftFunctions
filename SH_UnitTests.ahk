@@ -973,6 +973,78 @@ Test_Hotstrings_EnableDisableFunctions()	;plan no. 9
 	}
 }
 
+Test_AllDisabledAndSaved_MenuClickEnables()	;everything was disabled, saved and the application was restarted
+{
+	global
+	local i, Pair, File
+	for i, Pair in [[3, "1100"], [4, "1010"], [5, "1001"]]
+	{
+		F_SetDefaults()
+		v_InputH := new T_FakeHook
+		F_MenuTray()
+		v_InputH.Start()
+		v_ConfigIni := File := T_Ini(i . ".ini")
+		F_Toggle()
+		F_Save()
+		Menu, Tray, DeleteAll
+
+		F_SetDefaults()
+		A_Args := [File]
+		F_Startup()
+		T_Eq(T_Menu() . v_InputH.InProgress, "00000", "menu and InputHook after restart")
+		F_sfparamToggle(T_MenuText(Pair[1]), Pair[1], "Tray")
+		T_Eq(T_Menu(), Pair[2], "menu after click " . Pair[1])
+		T_Eq(v_InputH.InProgress, 1, "InputHook after click " . Pair[1])
+		v_InputH.Stop()
+		Menu, Tray, DeleteAll
+	}
+}
+
+Test_AllDisabled_HotstringEnables()
+{
+	global
+	local i, Pair
+	for i, Pair in [["sfcenable/", "1100"], ["sfdtoggle/", "1010"], ["sflenable/", "1001"], ["sfenable/", "1111"], ["sftoggle/", "1111"]]
+	{
+		F_SetDefaults()
+		v_InputH := new T_FakeHook
+		F_MenuTray()
+		v_InputH.Start()
+		F_Toggle()
+		T_Hotstring(Pair[1])
+		T_Eq(T_Menu(), Pair[2], Pair[1] . " menu")
+		T_Eq(v_InputH.InProgress, 1, Pair[1] . " InputHook")
+		Menu, Tray, DeleteAll
+	}
+}
+
+Test_Enable_KeepsChosenFunctions()
+{
+	global
+	F_MenuTray()
+	v_InputH.Start()
+	T_Hotstring("sfcdisable/")
+	T_Hotstring("sfdisable/")
+	T_Hotstring("sfddisable/")
+	T_Eq(v_InputH.InProgress, 0, "disabling of a function does not start InputHook")
+	T_Hotstring("sfenable/")
+	T_Eq(T_Menu(), "1001", "menu")
+}
+
+Test_Help_IsAligned()	;names narrower than one tab need two tabs. Width depends on letters: sfrestart/ has 10 characters, but it is narrow (checked on screen).
+{
+	global
+	local Line, M, Count := 0
+	F_Help()
+	Loop, Parse, % o_TestSpy.Messages[1], `n
+		if (RegExMatch(A_LoopField, "O)^(sf\w+/)(\t+)", M))
+		{
+			Count++
+			T_Eq(M.Len(2), (M.Len(1) < 10 or M[1] = "sfrestart/") ? 2 : 1, M[1] . " number of tabs")
+		}
+	T_Eq(Count, 22, "number of hotstrings")
+}
+
 Test_Hotstrings_Exit()	;plan no. 11
 {
 	global
