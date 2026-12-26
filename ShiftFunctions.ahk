@@ -47,47 +47,10 @@ FileInstall, Slovakian2.ini,		Slovakian2.ini,	false	;false = not overwrite if al
 FileInstall, README.md, 			README.md,		false	;false = not overwrite if already exists
 ; - - - - - - - - - - - - - - - - Executable section, end - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-	v_Char 			:= ""	;global variable, character pressed (main area of keyboard)
-,	f_Char			:= false	;global flag, set when printable character was pressed down (and not yet released).
-,	f_AChar			:= false	;global flag, set when artificial (hook) key is pressed down (and not yet released).
-,	f_SPA 			:= false	;global flag, set when any Shift key (left or right) was Pressed Alone.
-,	f_ShiftDown		:= false	;global flag, set by F_OKD when any Shift key is pressed
-,	f_ControlPressed	:= false	;global flag, set when any Control key (left or right) was pressed.
-,	f_AltPressed		:= false	;global flag, set when any Alt key (left or right) was pressed.
-,	f_WinPressed		:= false	;global flag, set when any Windows key (left or right) was pressed.
-,	f_AOK_Down		:= false	;global flag AOK = Any Other Key
-,	f_ShiftFunctions	:= true	;global flag, state of InputHook
-,	f_Capital			:= true	;global flag: enable / disable function Shift Capital
-,	f_Diacritics		:= true	;global flag: enable / disable function Shift Diacritics
-,	f_CapsLock		:= true	;global flag: enable / disable function Shift CapsLock
-,	c_MB_I_AsteriskInfo	:= 64	;global constant: used for MessageBox functions to show Info icon with single sound
-,	c_MB_I_Exclamation	:= 48	;global constant: MsgBox icon
-,	c_MB_B_YesNo		:= 4		;global constant: MsgBox button, Yes / No
-,	a_BaseKey 		:= []	;global array: ordinary letters and capital ordinary letters
-,	a_Diacritic		:= []	;global array: diacritic letters and capital diacritic letters
-,	v_ConfigIni		:= ""	;global variable, stores filename of current Config.ini, e.g. Polish.ini.
-,	v_Undo			:= ""	;global variable, stores last character pressed by user before F_Diacritic or F_Capital were in action
-,	v_CLCounter 		:= 0		;global variable, CapsLock counter
-,	c_CLReset			:= 0		;global constant: CapsLock counter reset 
-,	c_OutputSL		:= 1		;global constant: value for SendLevel, which is feedback for other scripts
-,	c_NominalSL		:= 0		;global constant: nominal / default value for SendLevel
-,	f_LShift			:= false	;global flag, set when Left Shift is pressed down
-,	f_RShift			:= false	;global flag, set when Right Shift is pressed down
-,	c_InputSL			:= 2		;global constant: default value for InputHook (MinSendLevel)
-,	f_SDCD			:= false	;global flag: Shift (S) is down (D) and Character (C) is down (D)
-,	v_WhatWasDown		:= ""	;global variable, name of key which was pressed down
-,	f_WasReset		:= false	;global flag: Shift key memory reset (to reset v_CLCounter)
-,	f_ShiftTimeout		:= false	;global flag: timer is running
-,	c_Buffer			:= {}	;global character object buffer
-,	v_SleepValue		:= 0		;global value for sleep in F_OCD
-,	c_TimeDS			:= 100	;global time to elapse before double shift in miliseconds
-,	f_IfCapsLock		:= false	;global toggle state of CapsLock 
-
+o_TestSpy := ""			;set only by SH_UnitTests.ahk: object which records output instead of sending it
+F_SetDefaults()			;set all global variables to their default values
 F_CheckDuplicates()		;check if there are running .ahk or .exe copies of this script in paraller
-F_InitiateInputHook()	;at first initialize InputHook with the default values
-F_MenuTray()			;initialize Tray menu
-F_InputArguments()		;process and apply global variables of Config.ini
-F_ReadIni()			;read config.ini
+F_Startup()				;read configuration, prepare Tray menu and start InputHook
 ;end of initialization section
 
 ; - - - - - - - - - - - - - - GLOBAL HOTSTRINGS: BEGINNING- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -101,7 +64,7 @@ return
 
 :*:sfreload/::		;stands for: Shift functions reload (synonym of restart)
 :*:sfrestart/::     ;stands for: Shift functions restart (synonym of reload)
-	MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % A_ScriptName . A_Space . "will be restarted!"
+	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "will be restarted!")
 	Reload
 return
 
@@ -181,6 +144,136 @@ return
 ; - - - - - - - - - - - - - - GLOBAL HOTKEYS: END- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 ; - - - - - - - - - - - - - - DEFINITIONS OF FUNCTIONS: BEGINNING- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_SetDefaults()	;default values of all global variables; called also by SH_UnitTests.ahk before each test
+{
+	global	;assume-global mode of operation
+
+	v_Char 			:= ""	;global variable, character pressed (main area of keyboard)
+,	f_Char			:= false	;global flag, set when printable character was pressed down (and not yet released).
+,	f_AChar			:= false	;global flag, set when artificial (hook) key is pressed down (and not yet released).
+,	f_SPA 			:= false	;global flag, set when any Shift key (left or right) was Pressed Alone.
+,	f_ShiftDown		:= false	;global flag, set by F_OKD when any Shift key is pressed
+,	f_ControlPressed	:= false	;global flag, set when any Control key (left or right) was pressed.
+,	f_AltPressed		:= false	;global flag, set when any Alt key (left or right) was pressed.
+,	f_WinPressed		:= false	;global flag, set when any Windows key (left or right) was pressed.
+,	f_AOK_Down		:= false	;global flag AOK = Any Other Key
+,	f_ShiftFunctions	:= true	;global flag, state of InputHook
+,	f_Capital			:= true	;global flag: enable / disable function Shift Capital
+,	f_Diacritics		:= true	;global flag: enable / disable function Shift Diacritics
+,	f_CapsLock		:= true	;global flag: enable / disable function Shift CapsLock
+,	c_MB_I_AsteriskInfo	:= 64	;global constant: used for MessageBox functions to show Info icon with single sound
+,	c_MB_I_Exclamation	:= 48	;global constant: MsgBox icon
+,	c_MB_B_YesNo		:= 4		;global constant: MsgBox button, Yes / No
+,	a_BaseKey 		:= []	;global array: ordinary letters and capital ordinary letters
+,	a_Diacritic		:= []	;global array: diacritic letters and capital diacritic letters
+,	v_ConfigIni		:= ""	;global variable, stores filename of current Config.ini, e.g. Polish.ini.
+,	v_Undo			:= ""	;global variable, stores last character pressed by user before F_Diacritic or F_Capital were in action
+,	v_CLCounter 		:= 0		;global variable, CapsLock counter
+,	c_CLReset			:= 0		;global constant: CapsLock counter reset 
+,	c_OutputSL		:= 1		;global constant: value for SendLevel, which is feedback for other scripts
+,	c_NominalSL		:= 0		;global constant: nominal / default value for SendLevel
+,	f_LShift			:= false	;global flag, set when Left Shift is pressed down
+,	f_RShift			:= false	;global flag, set when Right Shift is pressed down
+,	c_InputSL			:= 2		;global constant: default value for InputHook (MinSendLevel)
+,	f_SDCD			:= false	;global flag: Shift (S) is down (D) and Character (C) is down (D)
+,	v_WhatWasDown		:= ""	;global variable, name of key which was pressed down
+,	f_WasReset		:= false	;global flag: Shift key memory reset (to reset v_CLCounter)
+,	f_ShiftTimeout		:= false	;global flag: timer is running
+,	c_Buffer			:= {}	;global character object buffer
+,	v_SleepValue		:= 0		;global value for sleep in F_OCD
+,	c_TimeDS			:= 100	;global time to elapse before double shift in miliseconds
+,	f_IfCapsLock		:= false	;global toggle state of CapsLock 
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_Startup()
+{
+	global	;assume-global mode of operation
+
+	F_InitiateInputHook()	;at first initialize InputHook with the default values
+	F_MenuTray()			;initialize Tray menu
+	F_InputArguments()		;process and apply global variables of Config.ini
+	F_ReadIni()			;read config.ini
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+; Wrappers: the only places where this script acts on the outside world. SH_UnitTests.ahk sets o_TestSpy to record these actions instead of performing them.
+F_SendText(Text)
+{
+	global	;assume-global mode of operation
+
+	if (IsObject(o_TestSpy))
+		o_TestSpy.OnSend(Text, A_SendLevel)
+	else
+		Send, % Text
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_MsgBox(Options, Title, Text)	;returns "Yes" or "No" if there are such buttons
+{
+	global	;assume-global mode of operation
+
+	if (IsObject(o_TestSpy))
+		return o_TestSpy.OnMsgBox(Text)
+	MsgBox, % Options, % Title, % Text
+	IfMsgBox, Yes
+		return "Yes"
+	IfMsgBox, No
+		return "No"
+	return ""
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_TrayTip(Text)
+{
+	global	;assume-global mode of operation
+
+	if (!IsObject(o_TestSpy))
+		TrayTip, % A_ScriptName, % Text, 5, 1
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_Sound(FileName)
+{
+	global	;assume-global mode of operation
+
+	if (!IsObject(o_TestSpy))
+		SoundPlay, % FileName
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_Exit(Code)
+{
+	global	;assume-global mode of operation
+
+	if (IsObject(o_TestSpy))
+		o_TestSpy.OnExit(Code)
+	else
+		ExitApp, % Code
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_SelectFile()	;returns full path or empty string if user cancelled
+{
+	global	;assume-global mode of operation
+	local	FileName := ""
+
+	if (IsObject(o_TestSpy))
+		return o_TestSpy.FileToSelect
+	FileSelectFile, FileName, , % A_ScriptDir, % A_ScriptName . A_Space . "Select one *.ini file:", *.ini
+	return FileName
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_IsCapsLockOn()
+{
+	global	;assume-global mode of operation
+
+	return IsObject(o_TestSpy) ? o_TestSpy.CapsLock : GetKeyState("CapsLock", "T")
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_SetCapsLock(State)
+{
+	global	;assume-global mode of operation
+
+	if (IsObject(o_TestSpy))
+		o_TestSpy.CapsLock := State
+	else
+		SetCapsLockState, % State
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_CheckDuplicates()	;Checks if second instance of script or executable isn't running
 {
 	global	;assume-global mode of operation
@@ -198,9 +291,9 @@ F_CheckDuplicates()	;Checks if second instance of script or executable isn't run
 
 	if (IfExistSF_exe) or (IfExistSF_ahk)
 	{
-		MsgBox, % c_MB_I_Exclamation, % A_ScriptName
-			, % "Second running instance of " . A_Space . ScriptNoExt . " detected:" . "`n"
-			. (IfExistSF_exe ? ScriptNoExt . ".exe" : ScriptNoExt . ".ahk") 
+		F_MsgBox(c_MB_I_Exclamation, A_ScriptName
+			, "Second running instance of " . A_Space . ScriptNoExt . " detected:" . "`n"
+			. (IfExistSF_exe ? ScriptNoExt . ".exe" : ScriptNoExt . ".ahk"))
 	}	
 	; OutputDebug, % "IfExistSF_exe:" . IfExistSF_exe . A_Space . "IfExistSF_ahk:" . IfExistSF_ahk . "`n"
 }
@@ -212,33 +305,33 @@ F_Save()
 	; OutputDebug, % "v_ConfigIni:" . A_Space . v_ConfigIni . A_Space . "f_ShiftFunctions:" . A_Space . f_ShiftFunctions .  "`n"
 	IniWrite, % f_ShiftFunctions, 	% A_ScriptDir . "\" . v_ConfigIni, Global, OverallStatus
 	if (ErrorLevel)
-		MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "Problem with saving parameter" . A_Space . "overall status" . A_Space . "to the file" . "`n"
-			. A_ScriptDir . "\" . v_ConfigIni
+		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Problem with saving parameter" . A_Space . "overall status" . A_Space . "to the file" . "`n"
+			. A_ScriptDir . "\" . v_ConfigIni)
 	IniWrite, % f_Capital, 			% A_ScriptDir . "\" . v_ConfigIni, Global, ShiftCapital
 	if (ErrorLevel)
-		MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "Problem with saving parameter" . A_Space . "shift capital" . A_Space . "to the file" . "`n"
-			. A_ScriptDir . "\" . v_ConfigIni
+		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Problem with saving parameter" . A_Space . "shift capital" . A_Space . "to the file" . "`n"
+			. A_ScriptDir . "\" . v_ConfigIni)
 	IniWrite, % f_Diacritics, 		% A_ScriptDir . "\" . v_ConfigIni, Global, ShiftDiacritics
 	if (ErrorLevel)
-		MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "Problem with saving parameter" . A_Space . "shift diacritics" . A_Space . "to the file" . "`n"
-			. A_ScriptDir . "\" . v_ConfigIni
+		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Problem with saving parameter" . A_Space . "shift diacritics" . A_Space . "to the file" . "`n"
+			. A_ScriptDir . "\" . v_ConfigIni)
 	IniWrite, % f_CapsLock, 			% A_ScriptDir . "\" . v_ConfigIni, Global, ShiftCapsLock
 	if (ErrorLevel)
-		MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "Problem with saving parameter" . A_Space . "shift capslock" . A_Space . "to the file" . "`n"
-			. A_ScriptDir . "\" . v_ConfigIni
+		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Problem with saving parameter" . A_Space . "shift capslock" . A_Space . "to the file" . "`n"
+			. A_ScriptDir . "\" . v_ConfigIni)
 
-	MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "Your settings is saved to" . "`n`n"
+	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Your settings is saved to" . "`n`n"
 		. A_ScriptDir . "\" . v_ConfigIni . "`n`n"
 		. "Overall status:"		. A_Tab . (f_ShiftFunctions 	? "enabled" : "disabled") . "`n"
 		. "Shift Capital:"		. A_Tab . (f_Capital		? "enabled" : "disabled") . "`n"
 		. "Shift Diacritics"	. A_Tab . (f_Diacritics		? "enabled" : "disabled") . "`n"
-		. "Shift CapsLock"		. A_Tab . (f_CapsLock		? "enabled" : "disabled") . "`n"
+		. "Shift CapsLock"		. A_Tab . (f_CapsLock		? "enabled" : "disabled") . "`n")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_Help()
 {
 	global	;assume-globa mode of operation
-	MsgBox, % c_MB_I_AsteriskInfo, % SubStr(A_ScriptName, 1, -4) . ":" . A_Space . "information", % "Application hotstrings" . "." . A_Space . "All of them are ""immediate execute"" (*)" . "`n"
+	F_MsgBox(c_MB_I_AsteriskInfo, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . "information", "Application hotstrings" . "." . A_Space . "All of them are ""immediate execute"" (*)" . "`n"
 		. "and active anywhere in operating system (any window)"						. "`n"
 		. "`n`n"
 		. "sfhelp/" . A_Tab . A_Tab . 	"shows this message"					 	. "`n"
@@ -264,7 +357,7 @@ F_Help()
 		. "sfltoggle/" . A_Tab .			"toggle"	. A_Space . "shift CapsLock"			. "`n"
 		. "sfsave/"	. A_Tab .			"save"	. A_Space . "configuratio to file"		. "`n"
 		. "`n`n"
-		. "To cancel immediately Shift behaviour just hit either Control, Esc, Backspace."
+		. "To cancel immediately Shift behaviour just hit either Control, Esc, Backspace.")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_sfendis(WhatToDo)
@@ -276,7 +369,7 @@ F_sfendis(WhatToDo)
 	else
 		v_InputH.Stop()
 
-	MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % A_ScriptName . A_Space . "is" . A_Space . (WhatToDo ? "ENABLED" : "DISABLED") . "."
+	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is" . A_Space . (WhatToDo ? "ENABLED" : "DISABLED") . ".")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_sfparamToggle(ItemName, ItemPos, MenuName)
@@ -287,16 +380,16 @@ F_sfparamToggle(ItemName, ItemPos, MenuName)
 	{
 		Case 3:
 			f_Capital := !f_Capital
-			Menu, Tray, Rename, % A_ThisMenuItem, % "function Shift" . A_Space . "Capital" . ":"  . A_Tab . (f_Capital ? "ENABLED" : "DISABLED")
-			MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "function Shift" . A_Space . "Capital" . ":"  . A_Tab . (f_Capital ? "ENABLED" : "DISABLED")
+			Menu, Tray, Rename, % ItemName, % "function Shift" . A_Space . "Capital" . ":"  . A_Tab . (f_Capital ? "ENABLED" : "DISABLED")
+			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "Capital" . ":"  . A_Tab . (f_Capital ? "ENABLED" : "DISABLED"))
 		Case 4:
 			f_Diacritics := !f_Diacritics
-			Menu, Tray, Rename, % A_ThisMenuItem, % "function Shift" . A_Space . "Diacritics" . ":"  . A_Tab . (f_Diacritics ? "ENABLED" : "DISABLED")
-			MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "function Shift" . A_Space . "Diacritics" . ":"  . A_Tab . (f_Diacritics ? "ENABLED" : "DISABLED")
+			Menu, Tray, Rename, % ItemName, % "function Shift" . A_Space . "Diacritics" . ":"  . A_Tab . (f_Diacritics ? "ENABLED" : "DISABLED")
+			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "Diacritics" . ":"  . A_Tab . (f_Diacritics ? "ENABLED" : "DISABLED"))
 		Case 5:
 			f_CapsLock := !f_CapsLock
-			Menu, Tray, Rename, % A_ThisMenuItem, % "function Shift" . A_Space . "CapsLock" . ":"  . A_Tab . (f_CapsLock ? "ENABLED" : "DISABLED")
-			MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "function Shift" . A_Space . "CapsLock" . ":"  . A_Tab . (f_CapsLock ? "ENABLED" : "DISABLED")
+			Menu, Tray, Rename, % ItemName, % "function Shift" . A_Space . "CapsLock" . ":"  . A_Tab . (f_CapsLock ? "ENABLED" : "DISABLED")
+			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "function Shift" . A_Space . "CapsLock" . ":"  . A_Tab . (f_CapsLock ? "ENABLED" : "DISABLED"))
 	}
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -307,7 +400,7 @@ F_sfparamToggleH(WhichVariable, FunctionName)
 
 	%WhichVariable% := !OldValue
 	Menu, Tray, Rename, % "function Shift" . A_Space . FunctionName . ":" . A_Tab . (OldValue ? "ENABLED" : "DISABLED"), % "function Shift" . A_Space . FunctionName . ":"  . A_Tab . (%WhichVariable% ? "ENABLED" : "DISABLED")
-	MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % FunctionName . A_Space . "is" . A_Space . (%WhichVariable% ? "ENABLED" : "DISABLED")
+	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, FunctionName . A_Space . "is" . A_Space . (%WhichVariable% ? "ENABLED" : "DISABLED"))
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_sfparamendis(WhatNext, WhichVariable, FunctionName)
@@ -317,7 +410,7 @@ F_sfparamendis(WhatNext, WhichVariable, FunctionName)
 
 	%WhichVariable% := WhatNext
 	Menu, Tray, Rename, % "function Shift" . A_Space . FunctionName . ":" . A_Tab . (OldValue ? "ENABLED" : "DISABLED"), % "function Shift" . A_Space . FunctionName . ":"  . A_Tab . (WhichVariable ? "ENABLED" : "DISABLED")
-	MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % FunctionName . A_Space . "is" . A_Space . (%WhichVariable% ? "ENABLED" : "DISABLED")
+	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, FunctionName . A_Space . "is" . A_Space . (%WhichVariable% ? "ENABLED" : "DISABLED"))
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_Status()
@@ -325,11 +418,11 @@ F_Status()
 	global	;assume-globa mode of operation
 	local 	OldStatus := f_ShiftFunctions
 	Menu, Tray, Rename, % A_ScriptName . A_Space . "status:" . A_Tab . (OldStatus ? "ENABLED" : "DISABLED"), % A_ScriptName . A_Space . "status:" . A_Tab . (f_ShiftFunctions ? "ENABLED" : "DISABLED")
-	MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "Current status is" . A_Space . (v_InputH.InProgress ? "ENABLED" : "DISABLED")
+	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Current status is" . A_Space . (v_InputH.InProgress ? "ENABLED" : "DISABLED")
 		. "`n`n"
 		. "function Shift Capital:" . A_Tab . 		(f_Capital ? "ENABLED" : "DISABLED") 		. "`n"
 		. "function Shift Diacritics:" . A_Tab . 	(f_Diacritics ? "ENABLED" : "DISABLED") 	. "`n"
-		. "function Shift CapsLock:" . A_Tab . 		(f_CapsLock ? "ENABLED" : "DISABLED")
+		. "function Shift CapsLock:" . A_Tab . 		(f_CapsLock ? "ENABLED" : "DISABLED"))
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_Toggle()
@@ -351,7 +444,7 @@ F_Toggle()
 		Menu, Tray, Rename, % "function Shift Capital:" . A_Tab . 		(OldCapital ? "ENABLED" : "DISABLED"),		% "function Shift Capital:" . A_Tab . 		(f_Capital ? "ENABLED" : "DISABLED")
 		Menu, Tray, Rename, % "function Shift Diacritics:" . A_Tab . 	(OldDiacritics ? "ENABLED" : "DISABLED"),	% "function Shift Diacritics:" . A_Tab . 	(f_Diacritics ? "ENABLED" : "DISABLED")
 		Menu, Tray, Rename, % "function Shift CapsLock:" . A_Tab . 		(OldCapslock ? "ENABLED" : "DISABLED"),		% "function Shift CapsLock:" . A_Tab . 		(f_CapsLock ? "ENABLED" : "DISABLED")
-		MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % A_ScriptName . A_Space . "is ENABLED."
+		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is ENABLED.")
 	}
 	else
 	{
@@ -362,7 +455,7 @@ F_Toggle()
 		Menu, Tray, Rename, % "function Shift Capital:" . A_Tab . 		(OldCapital ? "ENABLED" : "DISABLED"),		% "function Shift Capital:" . A_Tab . 		(f_Capital ? "ENABLED" : "DISABLED")
 		Menu, Tray, Rename, % "function Shift Diacritics:" . A_Tab . 	(OldDiacritics ? "ENABLED" : "DISABLED"),	% "function Shift Diacritics:" . A_Tab . 	(f_Diacritics ? "ENABLED" : "DISABLED")
 		Menu, Tray, Rename, % "function Shift CapsLock:" . A_Tab . 		(OldCapslock ? "ENABLED" : "DISABLED"),		% "function Shift CapsLock:" . A_Tab . 		(f_CapsLock ? "ENABLED" : "DISABLED")
-		MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % A_ScriptName . A_Space . "is DISABLED."
+		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "is DISABLED.")
 	}
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -374,51 +467,51 @@ F_Capital()
 	Switch v_Char
 	{
 		Case "``":
-			Send, ~
+			F_SendText("~")
 		Case "1":
-			Send, {!}
+			F_SendText("{!}")
 		Case "2":
-			Send, @
+			F_SendText("@")
 		Case "3":
-			Send, {#}
+			F_SendText("{#}")
 		Case "4":
-			Send, $
+			F_SendText("$")
 		Case "5":
-			Send, `%
+			F_SendText("%")
 		Case "6":
-			Send, {^}
+			F_SendText("{^}")
 		Case "7":
-			Send, &
+			F_SendText("&")
 		Case "8":
-			Send, *
+			F_SendText("*")
 		Case "9":
-			Send, (
+			F_SendText("(")
 		Case "0":
-			Send, )
+			F_SendText(")")
 		Case "-":
-			Send, _
+			F_SendText("_")
 		Case "=":
-			Send, {+}
+			F_SendText("{+}")
 		Case "[":
-			Send, {{}	;alternative: SendRaw, `b{
+			F_SendText("{{}")	;alternative: SendRaw, `b{
 		Case "]":
-			Send, {}}	;alternative: SendRaw, `b}
+			F_SendText("{}}")	;alternative: SendRaw, `b}
 		Case "\":
-			Send, |
+			F_SendText("|")
 		Case ";":
-			Send, :
+			F_SendText(":")
 		Case "'":
-			Send, "
+			F_SendText("""")
 		Case ",":
-			Send, <
+			F_SendText("<")
 		Case ".":
-			Send, >
+			F_SendText(">")
 		Case "/":
-			Send, ?
+			F_SendText("?")
 		Default:
 			; OutputDebug, % "v_Char:" . v_Char . "|" . "`n"
 			v_Char := Format("{:U}", v_Char)
-			Send, % v_Char
+			F_SendText(v_Char)
 	}
 	F_FlagReset()
 	v_CLCounter 	:= c_CLReset
@@ -461,13 +554,13 @@ F_MenuTray()
     	Menu, Tray, Tip, % A_ScriptName ; Changes the tray icon's tooltip.
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_SetSendLevel()
+F_SetSendLevel(ItemName)
 {
 	global	;assume-global mode of operation
 	
 	Loop, 4		;number of positions within the SendLevelSumbmenu
 	{
-		if (A_Index - 1 = A_ThisMenuItem)
+		if (A_Index - 1 = ItemName)
 		{
 			Menu, SendLevelSumbmenu, Check, 	% A_Index - 1
 			c_OutputSL := A_Index - 1
@@ -483,13 +576,13 @@ F_SetSendLevel()
 		F_OutputEqualInputWarn()
 }	
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-F_SetMinSendLevel()
+F_SetMinSendLevel(ItemName)
 {
 	global	;assume-global mode of operation
 
 	Loop, 4		;number of positions within the SendLevelSumbmenu
 	{
-		if (A_Index - 1 = A_ThisMenuItem)
+		if (A_Index - 1 = ItemName)
 		{
 			Menu, MinSendLevelSubm, Check, 	% A_Index - 1
 			c_InputSL 			:= A_Index - 1
@@ -510,20 +603,21 @@ F_SelectConfig()
 {
 	global	;assume-global mode of operation
 
-	FileSelectFile, v_ConfigIni, , % A_ScriptDir, % A_ScriptName . A_Space . "Select one *.ini file:", *.ini
+	v_ConfigIni := F_SelectFile()
 	if (v_ConfigIni = "")
 		{
-			MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "Exiting with error code 1 (no .ini file specified or found)."
-			TrayTip, % A_ScriptName, % "exits with code" . A_Space . "1", 5, 1
-			ExitApp, 1
+			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Exiting with error code 1 (no .ini file specified or found).")
+			F_TrayTip("exits with code" . A_Space . "1")
+			F_Exit(1)
+			return
 		}
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_About()
 {
 	global	;assume-global mode of operation
-	MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName
-		, % "`n`n"
+	F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName
+		, "`n`n"
 		. "
 	( RTrim0 ; Turns off the omission of spaces and tabs from the end of each line.
 	Author:      	Maciej Słojewski (🐘, mslonik, http://mslonik.pl)
@@ -542,7 +636,7 @@ F_About()
 
 	License:     	GNU GPL v.3
 	Notes:		Run this script as the first one, before any Hotstring definition (static or dynamic). Save this file as UTF-8 with BOM. To cancel Shift behaviour press either Control, Esc or even Backspace.
-	)"
+	)")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_Empty()	;dummy function useful for test purposes
@@ -586,7 +680,7 @@ F_CheckIfTimeElapsed(TtElapse)	;argument in miliseconds
 		f_ShiftTimeout := false
 	,	f_WasReset	:= true
 	,	v_Char		:= ""
-		SoundPlay, *16	;future: add option to choose behavior (play sound or not, how long to play sound, what sound) and to define time to wait for reset scenario
+		F_Sound("*16")	;future: add option to choose behavior (play sound or not, how long to play sound, what sound) and to define time to wait for reset scenario
 		; OutputDebug, % "concurrent" . "`n"
 	}
 	else
@@ -638,7 +732,7 @@ F_OKD(ih, VK, SC)	;On Key Down. This function is run as the first one. If charac
 		Case "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12":	;12x, max. 20. This line is necessary to prohibit the following scenario: <shell><BS><BS><shift d><shift u> -> shł
 			v_Char := ""
 		Case "CapsLock":
-			f_IfCapsLock	:= !GetKeyState("CapsLock", "T")	;if CapsLock toggle state is changed. It's unclear to me why I must logically inverse it, opposite to what I've found in documentation.
+			f_IfCapsLock	:= !F_IsCapsLockOn()	;if CapsLock toggle state is changed. It's unclear to me why I must logically inverse it, opposite to what I've found in documentation.
 			; OutputDebug, % "f_IfCapsLock:" . f_IfCapsLock . "`n" 
 		Default:
 			f_Char 		:= true
@@ -654,7 +748,7 @@ F_OCD(ih, Char)	;On Character Down; this function can interrupt "On Key Down"
 	global	;assume-global mode of operation
 	Critical, On
 	local 	f_IfShiftDown	:= GetKeyState("Shift","P")		;if <shift> is down physically
-		,	f_IfCapsLock	:= GetKeyState("CapsLock", "T")	;if CapsLock is "on"
+		,	f_IfCapsLock	:= F_IsCapsLockOn()	;if CapsLock is "on"
 		,	IsAlpha 		:= true
 
 	if (f_RShift) or (f_LShift) ;if previous function (F_OKD) detected pressed shift (left or right)  
@@ -710,14 +804,14 @@ F_OCD(ih, Char)	;On Character Down; this function can interrupt "On Key Down"
 		{
 			if (!f_IfShiftDown) and (!f_SPA)	;SPA = Shift Pressed Alone
 			{
-				Send, % v_Char
+				F_SendText(v_Char)
 				; OutputDebug, % "(!f_IfShiftDown) and (!f_SPA):" . v_Char . "`n"
 				Critical, Off
 				return
 			}	
 			if (f_IfShiftDown)	;logic must be reversed if Shift key is pressed.
 			{
-				Send, % "+" . v_Char
+				F_SendText("+" . v_Char)
 				; OutputDebug, % "f_IfShiftDown:" . v_Char . "`n"
 				Critical, Off
 				return
@@ -725,7 +819,7 @@ F_OCD(ih, Char)	;On Character Down; this function can interrupt "On Key Down"
 			if (f_Capital) 
 				and (f_SPA)	;SPA = Shift Pressed Alone
 			{
-				Send, % "+" . v_Char
+				F_SendText("+" . v_Char)
 				f_SPA := false
 			,	v_Char := Format("{:U}", v_Char)	;convert v_Char to capital letter
 				; OutputDebug, % "f_Capital:" . v_Char . "`n"
@@ -750,32 +844,32 @@ F_SmallUnicode()
 
 	Switch v_Char				;This is the only way which I know to get rid of blinking CapsLock
 	{	;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
-		Case "A":	Send, {U+0061}	;a
-		Case "B":	Send, {U+0062}	;b
-		Case "C":	Send, {U+0063}	;c
-		Case "D":	Send, {U+0064}	;d
-		Case "E":	Send, {U+0065}	;e
-		Case "F":	Send, {U+0066}	;f
-		Case "G":	Send, {U+0067}	;g
-		Case "H":	Send, {U+0068}	;h
-		Case "I":	Send, {U+0069}	;i
-		Case "J":	Send, {U+006a}	;j
-		Case "K":	Send, {U+006b}	;k
-		Case "L":	Send, {U+006c}	;l
-		Case "M":	Send, {U+006d}	;m
-		Case "N":	Send, {U+006e}	;n
-		Case "O":	Send, {U+006f}	;o
-		Case "P":	Send, {U+0070}	;p
-		Case "Q":	Send, {U+0071}	;q
-		Case "R":	Send, {U+0072}	;r
-		Case "S":	Send, {U+0073}	;s
-		Case "T":	Send, {U+0074}	;t
-		Case "U":	Send, {U+0075}	;u
-		Case "V":	Send, {U+0076}	;v
-		Case "W":	Send, {U+0077}	;w
-		Case "X":	Send, {U+0078}	;x
-		Case "Y":	Send, {U+0079}	;y
-		Case "Z":	Send, {U+007a}	;z
+		Case "A":	F_SendText("{U+0061}")	;a
+		Case "B":	F_SendText("{U+0062}")	;b
+		Case "C":	F_SendText("{U+0063}")	;c
+		Case "D":	F_SendText("{U+0064}")	;d
+		Case "E":	F_SendText("{U+0065}")	;e
+		Case "F":	F_SendText("{U+0066}")	;f
+		Case "G":	F_SendText("{U+0067}")	;g
+		Case "H":	F_SendText("{U+0068}")	;h
+		Case "I":	F_SendText("{U+0069}")	;i
+		Case "J":	F_SendText("{U+006a}")	;j
+		Case "K":	F_SendText("{U+006b}")	;k
+		Case "L":	F_SendText("{U+006c}")	;l
+		Case "M":	F_SendText("{U+006d}")	;m
+		Case "N":	F_SendText("{U+006e}")	;n
+		Case "O":	F_SendText("{U+006f}")	;o
+		Case "P":	F_SendText("{U+0070}")	;p
+		Case "Q":	F_SendText("{U+0071}")	;q
+		Case "R":	F_SendText("{U+0072}")	;r
+		Case "S":	F_SendText("{U+0073}")	;s
+		Case "T":	F_SendText("{U+0074}")	;t
+		Case "U":	F_SendText("{U+0075}")	;u
+		Case "V":	F_SendText("{U+0076}")	;v
+		Case "W":	F_SendText("{U+0077}")	;w
+		Case "X":	F_SendText("{U+0078}")	;x
+		Case "Y":	F_SendText("{U+0079}")	;y
+		Case "Z":	F_SendText("{U+007a}")	;z
 	}
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -785,32 +879,32 @@ F_CapitalUnicode()
 
 	Switch v_Char				;This is the only way which I know to get rid of blinking CapsLock
 	{	;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
-		Case "A":	Send, {U+0041}	;A
-		Case "B":	Send, {U+0042}	;B
-		Case "C":	Send, {U+0043}	;C
-		Case "D":	Send, {U+0044}	;D
-		Case "E":	Send, {U+0045}	;E
-		Case "F":	Send, {U+0046}	;F
-		Case "G":	Send, {U+0047}	;G
-		Case "H":	Send, {U+0048}	;H
-		Case "I":	Send, {U+0049}	;I
-		Case "J":	Send, {U+004a}	;J
-		Case "K":	Send, {U+004b}	;K
-		Case "L":	Send, {U+004c}	;L
-		Case "M":	Send, {U+004d}	;M
-		Case "N":	Send, {U+004e}	;N
-		Case "O":	Send, {U+004f}	;O
-		Case "P":	Send, {U+0050}	;P
-		Case "Q":	Send, {U+0051}	;Q
-		Case "R":	Send, {U+0052}	;R
-		Case "S":	Send, {U+0053}	;S
-		Case "T":	Send, {U+0054}	;T
-		Case "U":	Send, {U+0055}	;U
-		Case "V":	Send, {U+0056}	;V
-		Case "W":	Send, {U+0057}	;W
-		Case "X":	Send, {U+0058}	;X
-		Case "Y":	Send, {U+0059}	;Y
-		Case "Z":	Send, {U+005a}	;Z
+		Case "A":	F_SendText("{U+0041}")	;A
+		Case "B":	F_SendText("{U+0042}")	;B
+		Case "C":	F_SendText("{U+0043}")	;C
+		Case "D":	F_SendText("{U+0044}")	;D
+		Case "E":	F_SendText("{U+0045}")	;E
+		Case "F":	F_SendText("{U+0046}")	;F
+		Case "G":	F_SendText("{U+0047}")	;G
+		Case "H":	F_SendText("{U+0048}")	;H
+		Case "I":	F_SendText("{U+0049}")	;I
+		Case "J":	F_SendText("{U+004a}")	;J
+		Case "K":	F_SendText("{U+004b}")	;K
+		Case "L":	F_SendText("{U+004c}")	;L
+		Case "M":	F_SendText("{U+004d}")	;M
+		Case "N":	F_SendText("{U+004e}")	;N
+		Case "O":	F_SendText("{U+004f}")	;O
+		Case "P":	F_SendText("{U+0050}")	;P
+		Case "Q":	F_SendText("{U+0051}")	;Q
+		Case "R":	F_SendText("{U+0052}")	;R
+		Case "S":	F_SendText("{U+0053}")	;S
+		Case "T":	F_SendText("{U+0054}")	;T
+		Case "U":	F_SendText("{U+0055}")	;U
+		Case "V":	F_SendText("{U+0056}")	;V
+		Case "W":	F_SendText("{U+0057}")	;W
+		Case "X":	F_SendText("{U+0058}")	;X
+		Case "Y":	F_SendText("{U+0059}")	;Y
+		Case "Z":	F_SendText("{U+005a}")	;Z
 	}
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -821,17 +915,17 @@ F_SendNotAlphaChar(f_IfShiftDown)
 	if (f_IfShiftDown)
 	{
 		if (v_Char = "{") or (v_Char = "}") or (v_Char = "^") or (v_Char = "!") or (v_Char = "+") or (v_Char = "#")
-			Send, % "{Blind}" . "{" . v_Char . "}"	;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
+			F_SendText("{Blind}" . "{" . v_Char . "}")	;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
 		else
-			Send, % "{Blind}" . "+" . v_Char		;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
+			F_SendText("{Blind}" . "+" . v_Char)		;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
 	}
 
 	if (!f_IfShiftDown) and (!f_SPA)
-		Send, % "{Blind}" . v_Char				;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
+		F_SendText("{Blind}" . v_Char)				;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
 
 	if (!f_IfShiftDown) and (f_SPA)
 	{
-		Send, % "{Blind}" . "+" . v_Char			;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
+		F_SendText("{Blind}" . "+" . v_Char)			;Blind: •SetStoreCapsLockMode is ignored; that is, the state of CapsLock is not changed.
 		f_SPA := false
 	,	v_CLCounter 	:= c_CLReset
 	}
@@ -870,12 +964,12 @@ F_OKU(ih, VK, SC)	;On Key Up
 	if (WhatWasUp = "LShift")
 	{
 		f_LShift := false
-		Send, {Blind}{LShift Up}	;additional safety feature to prevent "auto-capitalization" 
+		F_SendText("{Blind}{LShift Up}")	;additional safety feature to prevent "auto-capitalization" 
 	}	
 	if (WhatWasUp = "RShift")
 	{
 		f_RShift := false
-		Send, {Blind}{RShift Up} ;additional safety feature to prevent "auto-capitalization" 
+		F_SendText("{Blind}{RShift Up}") ;additional safety feature to prevent "auto-capitalization" 
 	}	
 
 	if (f_Diacritics)
@@ -936,17 +1030,17 @@ F_CapsLock(WhatWasUp)
 	{
 		if (f_IfCapsLock)
 		{
-			SetCapsLockState, % false
+			F_SetCapsLock(false)
 			f_IfCapsLock := false
 		}
 		else
 		{
-			SetCapsLockState, % true
+			F_SetCapsLock(true)
 			f_IfCapsLock := true
 		}	
 		; SetCapsLockState, % !GetKeyState("CapsLock", "T") 
 		; Sleep, % v_SleepValue		;sleep is required by function GetKeyState to correctly update: "Systems with unusual keyboard drivers might be slow to update the state of their keys". Surprisingly 1 ms seems to be ok.
-		SoundPlay, *48		;standard system sound, exclamation
+		F_Sound("*48")		;standard system sound, exclamation
 		v_CLCounter	:= c_CLReset
 	,	f_SPA 		:= false	;Shift Pressed Alone
 	}
@@ -963,7 +1057,7 @@ F_Diacritics()
 	for index, value in a_BaseKey
 		if (value == v_Char)	;Case sensitive comparison
 		{
-			Send,	% "{BS}" . a_Diacritic[index]
+			F_SendText("{BS}" . a_Diacritic[index])
 			; F_DiacriticOutput(a_Diacritic[index])
 			v_Undo 	:= v_Char
 		,	f_SPA 	:= false	;Shift Pressed Alone
@@ -976,7 +1070,7 @@ F_Diacritics()
 F_InputArguments()
 {
 	global	;assume-global mode of operation
-	local	n := 0, param := "", Counter := 0, FileTemp := ""
+	local	n := 0, param := "", Counter := 0, FileTemp := "", Answer := ""
 
 	for n, param in A_Args
 	{
@@ -1000,34 +1094,36 @@ F_InputArguments()
 			}
 		if (Counter = 0)
 		{
-			MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "No .ini file is specified and no .ini files are found within application directory."
+			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "No .ini file is specified and no .ini files are found within application directory."
 				. "`n`n"
-				. "Exiting with error code 1 (no .ini file specified or found)."
-			TrayTip, % A_ScriptName, % "exits with code" . A_Space . "1", 5, 1
-			ExitApp, 1
+				. "Exiting with error code 1 (no .ini file specified or found).")
+			F_TrayTip("exits with code" . A_Space . "1")
+			F_Exit(1)
+			return
 		}
 		if (Counter = 1)
 		{
 			v_ConfigIni := FileTemp
-			MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "Only one .ini file was found and application will read in configuration from that file:"
+			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Only one .ini file was found and application will read in configuration from that file:"
 			. "`n`n"
-			. v_ConfigIni
+			. v_ConfigIni)
 			return
 		}
 		if (Counter > 1)
 		{
-			MsgBox, % c_MB_I_AsteriskInfo + 4, % A_ScriptName, % "More than one .ini file was found in the following folder:"
+			Answer := F_MsgBox(c_MB_I_AsteriskInfo + 4, A_ScriptName, "More than one .ini file was found in the following folder:"
 				. "`n`n"
 				. A_ScriptDir
 				. "`n`n"
-				. "Would you like to choose one of the .ini files manually now?"
-			IfMsgBox, No
+				. "Would you like to choose one of the .ini files manually now?")
+			if (Answer = "No")
 			{
-				MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "Exiting with error code 1 (no .ini file specified or found)."
-				TrayTip, % A_ScriptName, % "exits with code" . A_Space . "1", 5, 1
-				ExitApp, 1
+				F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "Exiting with error code 1 (no .ini file specified or found).")
+				F_TrayTip("exits with code" . A_Space . "1")
+				F_Exit(1)
+				return
 			}
-			IfMsgBox, Yes
+			if (Answer = "Yes")
 				F_SelectConfig()
 		}
 	}	
@@ -1041,14 +1137,14 @@ F_OutputEqualInputWarn()
 {
 	global	;assume-global mode of operation
 
-	MsgBox, % c_MB_I_Exclamation, % A_ScriptName, % "The output level (SendLevel) is equal or higher than input level (MinSendLevel)." . "`n"
+	F_MsgBox(c_MB_I_Exclamation, A_ScriptName, "The output level (SendLevel) is equal or higher than input level (MinSendLevel)." . "`n"
 	. "As a consequence this script will process characters in never ending self-loop." . "`n"
 	. "No characters will be displayed on screen." . "`n"
 	. "The input level (MinSendlevel) should be at least 1 level higher than output level (SendLevel)" . "`n"
 	. "Change configuration settings from Tray menu." . "`n`n"
 	. "You have been warned." . "`n`n"
 	. "Output level (SendLevel)" . ":" . A_Space . c_OutputSL . "`n"
-	. "Input level (MinSendLevel)" . ":" . A_Space . c_InputSL 
+	. "Input level (MinSendLevel)" . ":" . A_Space . c_InputSL)
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_ReadIni()		;process Config.ini parameters
@@ -1093,9 +1189,10 @@ F_ReadIni()		;process Config.ini parameters
 	
 	if (DiacriticSectionCounter = 0)
 	{
-		MsgBox, % c_MB_I_AsteriskInfo, % A_ScriptName, % "The" . A_Space . v_ConfigIni . A_Space . "do not contain any valid section. Exiting with error code 2 (no recognized .ini file section)."
-		TrayTip, % A_ScriptName, % "exits with code" . A_Space . "2", 5, 1
-		ExitApp, 2
+		F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "The" . A_Space . v_ConfigIni . A_Space . "do not contain any valid section. Exiting with error code 2 (no recognized .ini file section).")
+		F_TrayTip("exits with code" . A_Space . "2")
+		F_Exit(2)
+		return
 	}
 	
 	Loop, %DiacriticSectionCounter%
@@ -1111,7 +1208,7 @@ F_ReadIni()		;process Config.ini parameters
 	}
 	F_FlagReset()
 	SplitPath, v_ConfigIni, Temp
-	TrayTip, % A_ScriptName, % "is starting with" . A_Space . Temp, 5, 1
+	F_TrayTip("is starting with" . A_Space . Temp)
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_Reload()
@@ -1137,19 +1234,19 @@ F_Read_IniParam(ByRef IniParam, IniFilename, Section, Parameter)
 
 	if (temp = "ERROR")
 	{
-		MsgBox, % c_MB_I_Exclamation, % SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["information"]
-			, % TransA["Problem with reading parameter"] . A_Space . Parameter . A_Space . TransA["from the file"] . "`n"
+		F_MsgBox(c_MB_I_Exclamation, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["information"]
+			, TransA["Problem with reading parameter"] . A_Space . Parameter . A_Space . TransA["from the file"] . "`n"
 			. IniFilename . "`n`n"
 			. TransA["ERROR was read"] . "`n"
-			. TransA["Parameter is missing within Config.ini or file is corrupted."]
+			. TransA["Parameter is missing within Config.ini or file is corrupted."])
 		return "ERROR"
 	}
 	if (temp = "")
 	{
-		MsgBox, % c_MB_I_Exclamation, % SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["information"]
-			, % TransA["Problem with reading parameter"] . A_Space . Parameter . A_Space . TransA["from the file"] . "`n"
+		F_MsgBox(c_MB_I_Exclamation, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["information"]
+			, TransA["Problem with reading parameter"] . A_Space . Parameter . A_Space . TransA["from the file"] . "`n"
 			. IniFilename . "`n`n"
-			. TransA["Parameter has no value."]
+			. TransA["Parameter has no value."])
 		return ""
 	}	
 }
@@ -1165,21 +1262,21 @@ F_Validate_IniParam(ByRef IniParam, IniFilename, Section, Parameter)
 		IniWrite, % IniParam, % IniFilename, % Section, % Parameter
 		if (ErrorLevel)
 		{
-			MsgBox, % c_MB_I_Exclamation, % SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["error"]
-				, % TransA["Problem with writing parameter"] . A_Space . Parameter . A_Space . TransA["to the file"] . "`n"
+			F_MsgBox(c_MB_I_Exclamation, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["error"]
+				, TransA["Problem with writing parameter"] . A_Space . Parameter . A_Space . TransA["to the file"] . "`n"
 				. IniFilename . "`n`n"
 				. TransA["Non-existing or corrupted file."]
 				. TransA["The following default value"] . "`n`n"
 				. IniParam . "`n"
-				. TransA["will be used."]
+				. TransA["will be used."])
 		}
 		else
-			MsgBox, % c_MB_I_Info, % SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["information"]
-				, % TransA["Default value of"] . A_Space . Parameter . A_Space . TransA["was written to the file"] . "`n"
+			F_MsgBox(c_MB_I_Info, SubStr(A_ScriptName, 1, -4) . ":" . A_Space . TransA["information"]
+				, TransA["Default value of"] . A_Space . Parameter . A_Space . TransA["was written to the file"] . "`n"
 				. IniFilename . "`n`n"
 				. TransA["The following default value"] . "`n`n"
 				. IniParam . "`n"
-				. TransA["will be used."]
+				. TransA["will be used."])
 	}
 }	
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
