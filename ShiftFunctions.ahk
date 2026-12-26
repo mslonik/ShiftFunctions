@@ -21,7 +21,7 @@ SetWorkingDir(A_ScriptDir)		; Ensures a consistent starting directory.
 ;Testing: Alt+Tab, , asdf Shift+Home, Ąsi
 
 ; - - - - - - - - - - - - - - - - Executable section, beginning - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AppVersion			:= "2.0.1"
+AppVersion			:= "2.1.0"
 ;@Ahk2Exe-Let 				U_AppVersion=%A_PriorLine~U)^(.+"){1}(.+)".*$~$2% ; Keep these lines together
 ;Overrides the custom EXE icon used for compilation
 ;@Ahk2Exe-SetCopyright 		GNU GPL 3.x
@@ -36,6 +36,8 @@ if (!FileExist("LICENSE"))	;do not overwrite if already exists
 	FileInstall("LICENSE", "LICENSE")
 if (!FileExist("ShiftFunctions.ahk"))	;do not overwrite if already exists
 	FileInstall("ShiftFunctions.ahk", "ShiftFunctions.ahk")
+if (!FileExist("ShiftFunctions_Gui.ahk"))	;do not overwrite if already exists
+	FileInstall("ShiftFunctions_Gui.ahk", "ShiftFunctions_Gui.ahk")
 if (!FileExist("Czech.ini"))	;do not overwrite if already exists
 	FileInstall("Czech.ini", "Czech.ini")
 if (!FileExist("German1.ini"))	;do not overwrite if already exists
@@ -63,6 +65,7 @@ F_Startup()				;read configuration, prepare Tray menu and start InputHook
 ; - - - - - - - - - - - - - - GLOBAL HOTSTRINGS: BEGINNING- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 :*:sfhelp/::
 :*:sfsave/::
+:*:sfconfig/::
 :*:sfreload/::
 :*:sfrestart/::
 :*:sfstop/::
@@ -89,6 +92,7 @@ F_Hotstring(ThisHotkey)	;one function for all hotstrings, so SH_UnitTests.ahk ca
 	{
 		Case "sfhelp/":			F_Help()
 		Case "sfsave/":			F_Save()
+		Case "sfconfig/":			F_GuiOpenCurrent()
 		Case "sfreload/", "sfrestart/":
 			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, A_ScriptName . A_Space . "will be restarted!")
 			Reload()
@@ -150,6 +154,17 @@ F_SetDefaults()	;default values of all global variables; called also by SH_UnitT
 ,	a_BaseKey 		:= []	;global array: ordinary letters and capital ordinary letters
 ,	a_Diacritic		:= []	;global array: diacritic letters and capital diacritic letters
 ,	v_InputH			:= ""	;global object, InputHook
+,	o_Gui			:= ""	;global object, configuration window; the next ones are described in ShiftFunctions_Gui.ahk
+,	o_GuiC			:= ""	;global object, controls of configuration window
+,	o_GuiConfig		:= ""
+,	v_GuiRow			:= 0
+,	v_GuiFile			:= ""	;edited file, "" = new one
+,	v_GuiText			:= ""	;content of the edited file
+,	v_GuiSaved		:= ""	;content of the file if it would be saved without changes made by user
+,	v_GuiEncoding		:= ""
+,	v_GuiLastKey		:= ""
+,	v_GuiLastDia		:= ""
+,	f_GuiPaused		:= false	;global flag, set when Shift functions are paused by active configuration window
 ,	v_OpenWindows		:= 0		;global variable, how many windows of this script (MsgBox, file selection) wait for user
 ,	o_MenuSendLevel	:= ""	;global object, submenu of Tray menu
 ,	o_MenuMinSendLevel	:= ""	;global object, submenu of Tray menu
@@ -221,7 +236,11 @@ F_MsgBox(Options, Title, Text)	;returns name of the pressed button, e.g. "Yes" o
 	if (IsObject(o_TestSpy))
 		Answer := o_TestSpy.OnMsgBox(Text)
 	else
+	{
+		if (IsObject(o_Gui))
+			o_Gui.Opt("+OwnDialogs")
 		Answer := MsgBox(Text, Title, Options)
+	}
 	F_ResumeInput()
 	return Answer
 }
@@ -260,7 +279,24 @@ F_SelectFile()	;returns full path or empty string if user cancelled
 	if (IsObject(o_TestSpy))
 		return o_TestSpy.FileToSelect
 	F_PauseInput()
+	if (IsObject(o_Gui))
+		o_Gui.Opt("+OwnDialogs")
 	FileName := FileSelect(, A_ScriptDir, A_ScriptName . A_Space . "Select one *.ini file:", "Configuration files (*.ini)")
+	F_ResumeInput()
+	return FileName
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_SelectSaveFile()	;returns full path or empty string if user cancelled
+{
+	global	;assume-global mode of operation
+	local	FileName := ""
+
+	if (IsObject(o_TestSpy))
+		return o_TestSpy.FileToSave
+	F_PauseInput()
+	if (IsObject(o_Gui))
+		o_Gui.Opt("+OwnDialogs")
+	FileName := FileSelect("S", A_ScriptDir . "\MyConfiguration.ini", A_ScriptName . A_Space . "Save configuration as:", "Configuration files (*.ini)")
 	F_ResumeInput()
 	return FileName
 }
@@ -364,6 +400,7 @@ F_Help(*)
 		. "sflenable/" . A_Tab .			"enable"	. A_Space . "shift CapsLock"			. "`n"
 		. "sfltoggle/" . A_Tab .			"toggle"	. A_Space . "shift CapsLock"			. "`n"
 		. "sfsave/" . A_Tab . A_Tab .		"save"	. A_Space . "configuration to file"		. "`n"
+		. "sfconfig/" . A_Tab . A_Tab .	"open"	. A_Space . "configuration window"		. "`n"
 		. "`n`n"
 		. "To cancel immediately Shift behaviour just hit either Control, Esc, Backspace.")
 }
@@ -474,6 +511,7 @@ F_MenuTray()
 	A_TrayMenu.Add("Output (SendLevel) value",	o_MenuSendLevel)
 	A_TrayMenu.Add()
 	A_TrayMenu.Add("loaded .ini file",	F_ChangeConfig)
+	A_TrayMenu.Add("Configuration…", 	F_GuiOpenCurrent)
 	A_TrayMenu.Add("Hotstrings", 		F_Help)
 	A_TrayMenu.Add("Save configuration to current .ini file", F_Save)
 	A_TrayMenu.Add("About…", 		F_About)
@@ -559,7 +597,16 @@ F_ChangeConfig(*)	;from Tray menu, when application is already running
 		F_MsgBox(c_MB_I_Exclamation, A_ScriptName, "The" . A_Space . FileName . A_Space . "do not contain any valid section. Current configuration is still in use.")
 		return
 	}
+	F_LoadConfig(FileName)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_LoadConfig(FileName)	;use another configuration file, when application is already running
+{
+	global	;assume-global mode of operation
+
 	v_ConfigIni := FileName
+	if (!IsObject(v_InputH))	;application is just starting, the file will be read by F_Startup
+		return
 	F_ReadIni()
 	v_InputH.MinSendLevel := c_InputSL
 	F_SetOverallStatus(f_ShiftFunctions)
@@ -877,6 +924,9 @@ F_InputArguments()
 			}
 		if (Counter = 0)
 		{
+			F_GuiStart()	;user can create configuration file
+			if (v_ConfigIni != "")
+				return
 			F_MsgBox(c_MB_I_AsteriskInfo, A_ScriptName, "No .ini file is specified and no .ini files are found within application directory."
 				. "`n`n"
 				. "Exiting with error code 1 (no .ini file specified or found).")

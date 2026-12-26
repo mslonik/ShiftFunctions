@@ -345,6 +345,17 @@ By left click on any of the following options it is possible to toggle them (ENA
 - function Shift Diacritics,
 - function Shift CapsLock.
 
+### Configuration window
+Choose *Configuration…* from the tray menu or enter the hotstring *sfconfig/*. The window creates and changes configuration (.ini) files, so it is not necessary to edit them in a text editor. If there is no .ini file when the application is started, the window is opened automatically.
+
+Everything can be done with keyboard only or with keyboard and mouse:
+- *Tab* and *Alt* + underlined letter: go to a field or press a button; *Esc*: cancel.
+- List of letters: arrows = choose, *Enter* = edit, *Insert* = new letter, *Delete* = remove.
+- To add letters one after another: enter key, *Tab*, enter character, *Enter*. The letter is added and the fields are ready for the next one. Capital letters are filled in automatically.
+- If it is not possible to type a character, enter its Unicode code, e.g. *U+0105* for ą.
+
+Nothing is changed until *Save* is pressed. Then the new configuration is used at once. Comments and other parameters stay in the file and its previous version is saved with extension *.bak*. Shift functions are paused when this window is active.
+
 ### Command line
 - -scdisable to disable function **Shift Capital**;
 - -sddisable to disable function **Shift Diacritics**;
@@ -374,6 +385,7 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 
 ## Tests
 - *SH_UnitTests.ahk*: automatic unit tests. Double click it to run all of them; no key is really pressed. They should be run after each change of *ShiftFunctions.ahk*.
+- *SH_UnitTests_Gui.ahk*: the same for the configuration window. Common part of both files is in *SH_UnitTests_Common.ahk*.
 - *TESTS.md*: list of tests to be done manually, with real keyboard.
 
 ## Future
@@ -393,6 +405,7 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 | 1.3.19  | 2026-12-26 | The last release for AutoHotkey 1.1. Fixed lost letters when Shift Capital is disabled, `#` `+` `^` `!` `{` `}` entered without Shift, saving and loading of settings, exit hotstrings, closing of messages with Enter. New switch *-sldisable*. Added unit tests. |
 | 2.0.0   | 2026-12-26 | The first release for AutoHotkey v2, the same functions as in 1.3.19. |
 | 2.0.1   | 2026-12-26 | Simplified code. Fixed size of diacritic letter entered after tapped Shift when CapsLock is on. |
+| 2.1.0   | 2026-12-26 | Added configuration window: creating and changing of .ini files. |
 
 <br /><br />
 

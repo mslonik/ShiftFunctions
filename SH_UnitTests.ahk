@@ -875,7 +875,7 @@ Test_Help_IsAligned()	;names narrower than one tab need two tabs. Width depends 
 			Count++
 			T_Eq(M.Len[2], (M.Len[1] < 10 or M[1] = "sfrestart/") ? 2 : 1, M[1] . " number of tabs")
 		}
-	T_Eq(Count, 22, "number of hotstrings")
+	T_Eq(Count, 23, "number of hotstrings")
 }
 
 Test_Hotstrings_Exit()	;plan no. 11
@@ -914,7 +914,7 @@ Test_Hotstrings_AllExist()	;Hotstring() throws an error if hotstring does not ex
 			Count++
 			Hotstring(":*:" . M[1], , "On")
 		}
-	T_Eq(Count, 22, "all hotstrings from help exist")
+	T_Eq(Count, 23, "all hotstrings from help exist")
 }
 
 Test_Status()

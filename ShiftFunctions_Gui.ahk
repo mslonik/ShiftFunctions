@@ -263,3 +263,456 @@ F_GuiValidate(Config)	;returns reason why configuration cannot be saved or ""
 	}
 	return ""
 }
+
+; - - - - - - - - - - - - - - LAYER 3: WINDOW - - - - - - - - - - - - - -
+; o_GuiConfig = edited copy of configuration, v_GuiRow = number of the letter shown in the fields (0 = new one). File is changed only by F_GuiWrite.
+F_GuiOpenCurrent(*)	;Tray menu, hotstring
+{
+	F_GuiOpen(v_ConfigIni)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiOpen(File)	;"" = new file
+{
+	global	;assume-global mode of operation
+
+	if (IsObject(o_Gui))	;already open: do not lose changes
+	{
+		F_GuiShow()
+		return
+	}
+	F_GuiCreate()
+	if (!F_GuiLoad(File))
+		F_GuiLoad("")
+	F_GuiShow()
+	(v_GuiRow ? o_GuiC.List : o_GuiC.Key).Focus()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiShow()
+{
+	global	;assume-global mode of operation
+
+	o_Gui.Show(IsObject(o_TestSpy) ? "Hide w668" : "w668")
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiCreate()	;order of controls = order of Tab key; each Alt + letter (&) can be used only once
+{
+	global	;assume-global mode of operation
+	local	i, Width
+
+	o_Gui := Gui(, "ShiftFunctions: configuration")
+	o_GuiC := {}
+	o_Gui.SetFont("s10", "Segoe UI")
+	o_Gui.MarginX := 14, o_Gui.MarginY := 12
+
+	o_Gui.AddGroupBox("xm ym w640 h62", "Configuration file")
+	o_GuiC.File 			:= o_Gui.AddEdit("xm+12 yp+24 w400 ReadOnly -TabStop")
+	o_GuiC.Open 			:= o_Gui.AddButton("x+10 yp-1 w95 vOpen", "&Open…")
+	o_GuiC.New 			:= o_Gui.AddButton("x+8 yp w95 vNew", "&New…")
+
+	o_Gui.AddGroupBox("xm y84 w312 h128", "Functions enabled at start")
+	o_GuiC.OverallStatus 	:= o_Gui.AddCheckbox("xm+12 yp+25 vOverallStatus", "&Entire application")
+	o_GuiC.ShiftCapital 	:= o_Gui.AddCheckbox("xp y+6 vShiftCapital", "Shift &Capital: Shift, a → A")
+	o_GuiC.ShiftDiacritics 	:= o_Gui.AddCheckbox("xp y+6 vShiftDiacritics", "Shift &Diacritics: a, Shift → ą")
+	o_GuiC.ShiftCapsLock 	:= o_Gui.AddCheckbox("xp y+6 vShiftCapsLock", "Shift Caps&Lock: 3 × Shift")
+
+	o_Gui.AddGroupBox("x342 y84 w312 h128", "Cooperation with other scripts")
+	o_Gui.AddText("x354 y113 w200", "O&utput level (SendLevel)")
+	o_GuiC.SendLevel 		:= o_Gui.AddDropDownList("x560 y109 w80 vSendLevel", ["0", "1", "2", "3"])
+	o_Gui.AddText("x354 y145 w200", "&Input level (MinSendLevel)")
+	o_GuiC.MinSendLevel 	:= o_Gui.AddDropDownList("x560 y141 w80 vMinSendLevel", ["0", "1", "2", "3"])
+	o_GuiC.LevelInfo 		:= o_Gui.AddText("x354 y173 w290 h36")
+
+	o_Gui.AddGroupBox("xm y222 w640 h346", "Diacritics")
+	o_Gui.AddText("xm+12 y246", "Lette&rs (Enter = edit, Delete = remove, Insert = new)")
+	o_GuiC.List 			:= o_Gui.AddListView("xm+12 y268 w616 r8 -Multi Grid NoSort NoSortHdr vList", ["No.", "Key", "Diacritic", "Key with Shift", "Diacritic with Shift"])
+	for i, Width in [50, 90, 160, 120, 170]
+		o_GuiC.List.ModifyCol(i, Width)
+	o_Gui.AddText("xm+12 y480 w34", "&Key")
+	o_GuiC.Key 			:= o_Gui.AddEdit("x+4 yp-4 w44 Limit1 Center vKey")
+	o_Gui.AddText("x+12 yp+4 w62", "C&haracter")
+	o_GuiC.Dia 			:= o_Gui.AddEdit("x+4 yp-4 w82 vDia")
+	o_Gui.AddText("x+18 yp+4 w92", "Ke&y with Shift")
+	o_GuiC.KeyS 			:= o_Gui.AddEdit("x+4 yp-4 w44 Limit1 Center vKeyS")
+	o_Gui.AddText("x+12 yp+4 w62", "Charac&ter")
+	o_GuiC.DiaS 			:= o_Gui.AddEdit("x+4 yp-4 w82 vDiaS")
+	o_GuiC.Auto 			:= o_Gui.AddCheckbox("xm+12 y514 Checked vAuto", "Fill in ca&pital letters automatically")
+	o_GuiC.Add 			:= o_Gui.AddButton("x352 y509 w96 Default vAdd", "&Add next")
+	o_GuiC.Change 			:= o_Gui.AddButton("x+6 yp w90 vChange", "Chan&ge")
+	o_GuiC.Remove 			:= o_Gui.AddButton("x+6 yp w90 vRemove", "Remo&ve")
+	o_GuiC.Info 			:= o_Gui.AddText("xm+12 y543 w616")
+
+	o_GuiC.Save 			:= o_Gui.AddButton("x286 y580 w110 vSave", "&Save")
+	o_GuiC.SaveAs 			:= o_Gui.AddButton("x+8 yp w140 vSaveAs", "Save as ne&w file…")
+	o_GuiC.Cancel 			:= o_Gui.AddButton("x+8 yp w102 vCancel", "Cancel")
+
+	o_GuiC.Open.OnEvent("Click", F_GuiOpenFile)
+	o_GuiC.New.OnEvent("Click", F_GuiNew)
+	o_GuiC.SendLevel.OnEvent("Change", F_GuiLevelChanged)
+	o_GuiC.MinSendLevel.OnEvent("Change", F_GuiLevelChanged)
+	o_GuiC.List.OnEvent("ItemSelect", F_GuiRowSelected)
+	o_GuiC.List.OnEvent("DoubleClick", F_GuiEditRow)
+	o_GuiC.Key.OnEvent("Change", F_GuiFieldChanged)
+	o_GuiC.Dia.OnEvent("Change", F_GuiFieldChanged)
+	o_GuiC.KeyS.OnEvent("Change", F_GuiFieldChanged)
+	o_GuiC.DiaS.OnEvent("Change", F_GuiFieldChanged)
+	o_GuiC.Add.OnEvent("Click", F_GuiAdd)
+	o_GuiC.Change.OnEvent("Click", F_GuiChange)
+	o_GuiC.Remove.OnEvent("Click", F_GuiRemove)
+	o_GuiC.Save.OnEvent("Click", F_GuiSave)
+	o_GuiC.SaveAs.OnEvent("Click", F_GuiSaveAs)
+	o_GuiC.Cancel.OnEvent("Click", F_GuiCancel)
+	o_Gui.OnEvent("Close", F_GuiCancel)
+	o_Gui.OnEvent("Escape", F_GuiCancel)
+	OnMessage(0x0006, F_GuiOnActivate)	;WM_ACTIVATE
+	OnMessage(0x0100, F_GuiOnKey)		;WM_KEYDOWN
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiLoad(File)	;show content of the file; returns false if it is not possible to read it
+{
+	global	;assume-global mode of operation
+	local	Text := "", Encoding := "CP28591", Parameter
+
+	if (File != "")
+		try
+			Text := F_GuiReadFile(File, &Encoding)
+		catch
+		{
+			F_MsgBox(c_MB_I_Exclamation, A_ScriptName, "It is not possible to read the file" . "`n" . File)
+			return false
+		}
+	v_GuiFile 	:= File
+,	v_GuiText 	:= Text
+,	v_GuiEncoding 	:= Encoding
+,	o_GuiConfig 	:= F_GuiParseIni(Text)
+,	v_GuiSaved 	:= F_GuiBuildIni(Text, o_GuiConfig)
+	o_GuiC.File.Value := (File = "") ? "(new file)" : File
+	for Parameter in F_GuiGlobals()
+		if (Parameter[3] = 1)
+			o_GuiC.%Parameter[1]%.Value := o_GuiConfig.%Parameter[1]%
+		else
+			o_GuiC.%Parameter[1]%.Choose(o_GuiConfig.%Parameter[1]% + 1)
+	F_GuiLevelChanged()
+	F_GuiFillList()
+	F_GuiSelect(1)
+	return true
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiFillList()
+{
+	global	;assume-global mode of operation
+	local	i, L
+
+	o_GuiC.List.Delete()
+	for i, L in o_GuiConfig.Letters
+		o_GuiC.List.Add(, i, L.Key, F_GuiDescribe(L.Dia), L.KeyS, F_GuiDescribe(L.DiaS))
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiDescribe(Char)	;"ą" → "ą  U+0105"
+{
+	return (Char != "") and (StrLen(Char) = (Ord(Char) > 0xFFFF ? 2 : 1)) ? Char . "  U+" . Format("{:04X}", Ord(Char)) : Char
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiSelect(Row)	;show the letter in the fields; if there is no such row, show the last one or, if the list is empty, empty fields
+{
+	global	;assume-global mode of operation
+	local	L
+
+	v_GuiRow := Min(Row, o_GuiConfig.Letters.Length)
+	L := v_GuiRow ? o_GuiConfig.Letters[v_GuiRow] : F_GuiLetter("", "", "", "")
+	if (o_GuiC.List.GetNext() != v_GuiRow)
+	{
+		o_GuiC.List.Modify(0, "-Select")
+		if (v_GuiRow)
+			o_GuiC.List.Modify(v_GuiRow, "Select Focus Vis")
+	}
+	v_GuiLastKey := L.Key, v_GuiLastDia := L.Dia	;before the fields are changed, to not fill in capital letters
+	o_GuiC.Key.Value := L.Key, o_GuiC.Dia.Value := L.Dia, o_GuiC.KeyS.Value := L.KeyS, o_GuiC.DiaS.Value := L.DiaS
+	F_GuiUpdate()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiNewLetter()
+{
+	F_GuiSelect(0)
+	o_GuiC.Key.Focus()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiRowSelected(*)	;event
+{
+	global	;assume-global mode of operation
+	local	Row := o_GuiC.List.GetNext()
+
+	if (Row) and (Row != v_GuiRow)
+		F_GuiSelect(Row)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiEditRow(*)	;event, Enter in the list
+{
+	F_GuiRowSelected()
+	if (v_GuiRow)
+		o_GuiC.Dia.Focus()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiFieldChanged(*)	;event
+{
+	global	;assume-global mode of operation
+	local	Key := o_GuiC.Key.Value, Dia := o_GuiC.Dia.Value, Capital
+
+	if (o_GuiC.Auto.Value) and !((Key == v_GuiLastKey) and (Dia == v_GuiLastDia))
+	{
+		Capital := F_GuiCapitalChar(F_GuiInputChar(Dia))
+		o_GuiC.DiaS.Value := Capital
+		o_GuiC.KeyS.Value := (Capital != "") or (Dia = "") ? F_GuiCapitalKey(Key) : ""
+	}
+	v_GuiLastKey := Key, v_GuiLastDia := Dia
+	F_GuiUpdate()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiState()	;what can be done with the letter in the fields
+{
+	global	;assume-global mode of operation
+	local	Key := Trim(o_GuiC.Key.Value), Dia := o_GuiC.Dia.Value, KeyS := Trim(o_GuiC.KeyS.Value), DiaS := o_GuiC.DiaS.Value
+		,	Old 		:= v_GuiRow ? o_GuiConfig.Letters[v_GuiRow] : F_GuiLetter("", "", "", "")
+		,	State 	:= {Letter: F_GuiLetter(Key, F_GuiInputChar(Dia), KeyS, F_GuiInputChar(DiaS), Old.Source)}
+
+	State.IsChanged := !((Key == Old.Key) and (Dia == Old.Dia) and (KeyS == Old.KeyS) and (DiaS == Old.DiaS))
+	if (Trim(DiaS) != "") and (State.Letter.DiaS = "")
+		State.AddReason := State.ChangeReason := "Character with Shift: enter one character or its code, e.g. U+0104."
+	else
+	{
+		State.AddReason 	:= F_GuiCheckLetter(o_GuiConfig, State.Letter, 0)
+	,	State.ChangeReason 	:= F_GuiCheckLetter(o_GuiConfig, State.Letter, v_GuiRow)
+	}
+	State.CanAdd 		:= (State.IsChanged) and (State.AddReason = "")
+,	State.CanChange 	:= (v_GuiRow > 0) and (State.IsChanged) and (State.ChangeReason = "")
+	return State
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiUpdate()	;buttons and text below the fields
+{
+	global	;assume-global mode of operation
+	local	State := F_GuiState(), L := State.Letter, Reason := v_GuiRow ? State.ChangeReason : State.AddReason
+
+	o_GuiC.Add.Enabled		:= State.CanAdd
+	o_GuiC.Change.Enabled	:= State.CanChange
+	o_GuiC.Remove.Enabled	:= v_GuiRow > 0
+	(State.CanChange and !State.CanAdd ? o_GuiC.Change : o_GuiC.Add).Opt("+Default")	;Enter in the fields: new key is added, the existing one is changed
+
+	if (Reason != "") and !(State.CanAdd)
+		o_GuiC.Info.Text := (State.IsChanged) or (!v_GuiRow) ? Reason : ""
+	else
+		o_GuiC.Info.Text := L.Key . "  →  " . F_GuiDescribe(L.Dia)
+			. (L.DiaS = "" ? "        (no version with Shift)" : "        " . L.KeyS . "  →  " . F_GuiDescribe(L.DiaS))
+			. "        " . (State.CanAdd ? "(new)" : "(no. " . v_GuiRow . ")")
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiAdd(*)
+{
+	global	;assume-global mode of operation
+	local	State := F_GuiState()
+
+	if (!State.CanAdd)
+		return
+	State.Letter.Source := 0
+	o_GuiConfig.Letters.Push(State.Letter)
+	F_GuiFillList()
+	o_GuiC.List.Modify(o_GuiConfig.Letters.Length, "Vis")
+	F_GuiNewLetter()	;ready for the next one
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiChange(*)
+{
+	global	;assume-global mode of operation
+	local	State := F_GuiState()
+
+	if (!State.CanChange)
+		return
+	o_GuiConfig.Letters[v_GuiRow] := State.Letter
+	F_GuiFillList()
+	F_GuiSelect(v_GuiRow)
+	o_GuiC.List.Focus()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiRemove(*)
+{
+	global	;assume-global mode of operation
+
+	if (!v_GuiRow)
+		return
+	o_GuiConfig.Letters.RemoveAt(v_GuiRow)
+	F_GuiFillList()
+	F_GuiSelect(v_GuiRow)
+	(v_GuiRow ? o_GuiC.List : o_GuiC.Key).Focus()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiLevelChanged(*)	;event
+{
+	global	;assume-global mode of operation
+	local	IsCorrect := Integer(o_GuiC.SendLevel.Text) < Integer(o_GuiC.MinSendLevel.Text)
+
+	o_GuiC.LevelInfo.SetFont(IsCorrect ? "cGreen" : "cRed")
+	o_GuiC.LevelInfo.Text := IsCorrect ? "OK: input is higher than output." : "Input has to be higher than output, otherwise typed characters are not displayed."
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiCollect()	;check boxes and levels → o_GuiConfig
+{
+	global	;assume-global mode of operation
+	local	Parameter
+
+	for Parameter in F_GuiGlobals()
+		o_GuiConfig.%Parameter[1]% := Integer(Parameter[3] = 1 ? o_GuiC.%Parameter[1]%.Value : o_GuiC.%Parameter[1]%.Text)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiIsChanged()
+{
+	global	;assume-global mode of operation
+
+	F_GuiCollect()
+	return !(F_GuiBuildIni(v_GuiText, o_GuiConfig) == v_GuiSaved) or (F_GuiState().IsChanged)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiAsk(Text)
+{
+	return F_MsgBox(c_MB_I_AsteriskInfo + 4, A_ScriptName, Text) = "Yes"
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiOpenFile(*)
+{
+	local	FileName
+
+	if (F_GuiIsChanged()) and (!F_GuiAsk("Discard unsaved changes?"))
+		return
+	FileName := F_SelectFile()
+	if (FileName != "")
+		F_GuiLoad(FileName)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiNew(*)
+{
+	if (F_GuiIsChanged()) and (!F_GuiAsk("Discard unsaved changes?"))
+		return
+	F_GuiLoad("")
+	o_GuiC.Key.Focus()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiCanSave()	;asks about the letter which was entered, but not added to the list, and checks everything
+{
+	global	;assume-global mode of operation
+	local	State := F_GuiState(), Reason
+
+	if (State.CanAdd or State.CanChange)
+	{
+		if (F_GuiAsk("Letter in the fields is not in the list yet. Save it, too?"))
+			(State.CanAdd) ? F_GuiAdd() : F_GuiChange()
+	}
+	else if (State.IsChanged)
+		if (!F_GuiAsk("Letter in the fields is not correct:" . "`n" . (v_GuiRow ? State.ChangeReason : State.AddReason) . "`n`n" . "Save without it?"))
+			return false
+
+	F_GuiCollect()
+	Reason := F_GuiValidate(o_GuiConfig)
+	if (Reason != "")
+	{
+		F_MsgBox(c_MB_I_Exclamation, A_ScriptName, "Configuration cannot be saved." . "`n`n" . Reason)
+		return false
+	}
+	return true
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiSave(*)
+{
+	global	;assume-global mode of operation
+
+	if (v_GuiFile = "")
+		F_GuiSaveAs()
+	else if (F_GuiCanSave())
+		F_GuiWrite(v_GuiFile)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiSaveAs(*)
+{
+	local	FileName
+
+	if (!F_GuiCanSave())
+		return
+	FileName := F_SelectSaveFile()
+	if (FileName = "")	;user cancelled
+		return
+	F_GuiWrite(FileName ~= "i)\.ini$" ? FileName : FileName . ".ini")
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiWrite(File)	;save, close the window and use the file at once
+{
+	global	;assume-global mode of operation
+
+	if !(File = v_GuiFile) and (FileExist(File)) and (!F_GuiAsk("File already exists:" . "`n" . File . "`n`n" . "Replace it?"))
+		return
+	try
+		F_GuiWriteFile(File, F_GuiBuildIni(v_GuiText, o_GuiConfig), v_GuiEncoding)
+	catch as e
+	{
+		F_MsgBox(c_MB_I_Exclamation, A_ScriptName, "It is not possible to save the file" . "`n" . File . "`n`n" . e.Message)
+		return
+	}
+	F_GuiClose()
+	F_LoadConfig(File)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiCancel(*)	;Cancel, Esc, closing of the window
+{
+	if (!F_GuiIsChanged()) or (F_GuiAsk("Close without saving of changes?"))
+		F_GuiClose()
+	return true	;do not hide the window
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiClose()
+{
+	global	;assume-global mode of operation
+	local	Window := o_Gui
+
+	o_Gui := ""
+	Window.Destroy()
+	F_GuiPause(false)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiPause(State)	;Shift functions would change what is typed in the fields, so they are paused, but only when the window is active
+{
+	global	;assume-global mode of operation
+
+	if (State = f_GuiPaused)
+		return
+	f_GuiPaused := State
+	if (State)
+		F_PauseInput()
+	else
+		F_ResumeInput()
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiOnActivate(wParam, lParam, Msg, Hwnd)
+{
+	if (IsObject(o_Gui)) and (Hwnd = o_Gui.Hwnd)
+		F_GuiPause((wParam & 0xFFFF) != 0)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiOnKey(wParam, lParam, Msg, Hwnd)	;keys of the list; 0 = key is processed here
+{
+	if (!IsObject(o_Gui)) or (Hwnd != o_GuiC.List.Hwnd)
+		return
+	Switch wParam
+	{
+		Case 0x0D:	F_GuiEditRow()		;Enter
+		Case 0x2D:	F_GuiNewLetter()	;Insert
+		Case 0x2E:	F_GuiRemove()		;Delete
+		Default:		return
+	}
+	return 0
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_GuiStart()	;application was started without any .ini file: wait until user creates it or closes the window
+{
+	global	;assume-global mode of operation
+
+	F_GuiOpen("")
+	if (!IsObject(o_TestSpy))
+		while (IsObject(o_Gui))
+			Sleep(100)
+}

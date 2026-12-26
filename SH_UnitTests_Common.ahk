@@ -125,6 +125,8 @@ T_TearDown()
 	global
 	if (IsObject(v_InputH))	;F_SetDefaults called by a test clears it
 		v_InputH.Stop()
+	if (IsObject(o_Gui))
+		o_Gui.Destroy()
 	SetTimer(F_ShiftTimerElapsed, 0)
 	SetWorkingDir(A_ScriptDir)
 	try FileDelete(T_Dir . "\*.*")	;only files; removing of the whole folder takes 0.5 s, so it is done once, at the end

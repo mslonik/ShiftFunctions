@@ -2,7 +2,7 @@
 
 *SH_UnitTests.ahk* checks the logic, but it does not press real keys. This list covers the rest: real keyboard, the InputHook and other applications.
 
-Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* (all tests have to pass), then run *ShiftFunctions.ahk* with *Polish.ini* and open Notepad. "Tap" means: press and release alone.
+Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* and *SH_UnitTests_Gui.ahk* (all tests have to pass), then run *ShiftFunctions.ahk* with *Polish.ini* and open Notepad. "Tap" means: press and release alone.
 
 | No. | Action | Expected | v1.1 | v2 |
 | --: | :----- | :------- | :--: | :-: |
@@ -32,3 +32,24 @@ Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* (all tests
 | 24 | `sfhelp/`, `sfenable/`, `sfstatus/`: close each window with Enter, then with Space; type in Notepad again | Windows are closed, typing works as before | | |
 | 25 | Tap Shift 3 times (CapsLock on); type `a`, tap Shift; type Space, tap Shift, type `a`, tap Shift; tap Shift 3 times | `Ą ą` | | |
 | 26 | Everyday work for one day, together with Hotstrings application | No problems | | |
+
+## Configuration window
+
+Before start: make a copy of *Polish.ini*, e.g. *Test.ini*, and use this copy. Tests 1 to 8: keyboard only, without mouse.
+
+| No. | Action | Expected | Result |
+| --: | :----- | :------- | :----: |
+| 1 | `sfconfig/` | Window with content of the file in use | |
+| 2 | Press Tab until the first control is reached again | Each control is visited, from top to bottom | |
+| 3 | Alt + each underlined letter (without Save) | Correct control | |
+| 4 | List: Insert; type `u`, Tab, `U+016F`, Enter; `r`, Tab, `U+0159`, Enter | Two letters are added with capital ones, cursor is in Key | |
+| 5 | List: choose `r`, Delete; choose `u`, Enter, change the character, Enter | Letter is removed; letter is changed | |
+| 6 | Insert; key `a`, any character | Message that the key is already used, *Add next* is not active | |
+| 7 | Input level lower than output level, Alt+S | Red text; saving is blocked with explanation | |
+| 8 | Correct the level, Alt+S; type `u`, tap Shift in Notepad | Window is closed, new letter works at once | |
+| 9 | Repeat 4, 5 and 8 with mouse | The same | |
+| 10 | Change something, Esc, answer No, then Esc and Yes | Question; window stays; window is closed, file is not changed | |
+| 11 | *Save as new file…*, then *Open…* and *New…* | New file is created and used; other file is displayed; empty window | |
+| 12 | Open the window, click Notepad, type `a`, tap Shift; go back to the window, type in its fields | Functions work in Notepad and are paused in the window | |
+| 13 | Compare the saved file with the copy *.bak* | Only changed parameters are different, comments are kept | |
+| 14 | Start *ShiftFunctions.ahk* in a folder without .ini files (copy also *ShiftFunctions_Gui.ahk*) | Window is opened; application works after saving, exits after Cancel | |

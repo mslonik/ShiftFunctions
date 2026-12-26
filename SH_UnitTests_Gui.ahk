@@ -207,6 +207,366 @@ Test_Validate()
 	T_Has(F_GuiValidate(Config), "no. 2", "duplicated key")
 }
 
+; - - - - - - - - - - - - - - WINDOW - - - - - - - - - - - - - -
+T_Open(Settings := "")	;open the window for a small file with one letter: a → ą
+{
+	global
+	v_ConfigIni := T_Ini("a.ini", Settings)
+	F_MenuTray()
+	v_InputH.Start()
+	F_GuiOpen(v_ConfigIni)
+}
+
+T_Fields(Key, Dia)	;the same what user does: change of a field, then its event
+{
+	o_GuiC.Key.Value := Key
+	F_GuiFieldChanged()
+	o_GuiC.Dia.Value := Dia
+	F_GuiFieldChanged()
+}
+
+T_FieldsText()
+{
+	return o_GuiC.Key.Value . o_GuiC.Dia.Value . o_GuiC.KeyS.Value . o_GuiC.DiaS.Value
+}
+
+Test_Window_ShowsFile()
+{
+	global
+	T_Open({ShiftCapital: 0, SendLevel: 0, MinSendLevel: 3})
+	T_Eq(o_GuiC.OverallStatus.Value . o_GuiC.ShiftCapital.Value . o_GuiC.ShiftDiacritics.Value . o_GuiC.ShiftCapsLock.Value, "1011", "check boxes")
+	T_Eq(o_GuiC.SendLevel.Text . o_GuiC.MinSendLevel.Text, "03", "levels")
+	T_Eq(o_GuiC.List.GetCount() . o_GuiC.List.GetText(1, 2) . o_GuiC.List.GetText(1, 3), "1aą  U+0105", "list")
+	T_Eq(T_FieldsText(), "aąAĄ", "fields show the first letter")
+	T_Has(o_GuiC.File.Value, "a.ini", "file name")
+	T_Eq(F_GuiIsChanged(), 0, "nothing is changed")
+}
+
+Test_Window_AddNext_IsIterative()
+{
+	global
+	T_Open()
+	T_Fields("e", "U+0119")
+	T_Eq(T_FieldsText(), "eU+0119EĘ", "capital letters are filled in")
+	T_Eq(o_GuiC.Add.Enabled, 1, "Add next")
+	F_GuiAdd()
+	T_Eq(T_FieldsText(), "", "fields are empty")
+	T_Eq(o_GuiC.Add.Enabled . o_GuiC.Change.Enabled . o_GuiC.Remove.Enabled, "000", "buttons")
+	T_Fields("l", "ł")
+	F_GuiAdd()
+	T_Eq(T_Letters(o_GuiConfig), "aąAĄ eęEĘ lłLŁ", "letters")
+	T_Eq(o_GuiC.List.GetCount() . o_GuiC.List.GetText(3, 1), "33", "list")
+}
+
+Test_Window_AddByKeyboard_DefaultButton()	;Enter in a field clicks the default button
+{
+	global
+	T_Open()
+	T_Fields("e", "ę")
+	T_Eq(SendMessage(0x400, 0, 0, o_Gui) & 0xFFFF, DllCall("GetDlgCtrlID", "Ptr", o_GuiC.Add.Hwnd), "new key: Add next")
+	T_Fields("a", "á")
+	T_Eq(SendMessage(0x400, 0, 0, o_Gui) & 0xFFFF, DllCall("GetDlgCtrlID", "Ptr", o_GuiC.Change.Hwnd), "existing key: Change")
+}
+
+Test_Window_Change()
+{
+	global
+	T_Open()
+	T_Eq(o_GuiC.Change.Enabled, 0, "nothing to change")
+	T_Fields("a", "á")
+	T_Eq(o_GuiC.Add.Enabled . o_GuiC.Change.Enabled, "01", "buttons")
+	F_GuiChange()
+	T_Eq(T_Letters(o_GuiConfig), "aáAÁ", "letters")
+	T_Has(o_GuiC.List.GetText(1, 5), "U+00C1", "list")
+	T_Eq(F_GuiIsChanged(), 1, "changed")
+}
+
+Test_Window_Duplicate_IsBlocked()
+{
+	global
+	T_Open()
+	F_GuiNewLetter()
+	T_Fields("a", "á")
+	T_Eq(o_GuiC.Add.Enabled . o_GuiC.Change.Enabled, "00", "buttons")
+	T_Has(o_GuiC.Info.Text, "already used in no. 1", "reason")
+	F_GuiAdd()
+	T_Eq(o_GuiConfig.Letters.Length, 1, "not added")
+}
+
+Test_Window_Remove()
+{
+	global
+	T_Open()
+	T_Fields("e", "ę")
+	F_GuiAdd()
+	F_GuiSelect(1)
+	F_GuiRemove()
+	T_Eq(T_Letters(o_GuiConfig), "eęEĘ", "letters")
+	T_Eq(o_GuiC.List.GetText(1, 1) . T_FieldsText(), "1eęEĘ", "the next one is selected")
+	F_GuiRemove()
+	T_Eq(o_GuiC.List.GetCount() . T_FieldsText(), "0", "empty list")
+}
+
+Test_Window_CapitalsNotAutomatic()
+{
+	global
+	T_Open()
+	o_GuiC.Auto.Value := 0
+	F_GuiNewLetter()
+	T_Fields("q", "@")
+	T_Eq(T_FieldsText(), "q@", "capital letters are empty")
+	F_GuiAdd()
+	T_Eq(o_GuiConfig.Letters.Length, 2, "added")
+}
+
+Test_Window_SelectingDoesNotFillCapitals()	;letter without capital version stays without it
+{
+	global
+	T_Open()
+	F_GuiNewLetter()
+	o_GuiC.Auto.Value := 0
+	T_Fields("e", "€")
+	F_GuiAdd()
+	o_GuiC.Auto.Value := 1
+	F_GuiSelect(2)
+	F_GuiFieldChanged()	;late event
+	T_Eq(T_FieldsText(), "e€", "fields")
+	T_Eq(o_GuiC.Change.Enabled, 0, "not changed")
+}
+
+Test_Window_Levels()
+{
+	global
+	T_Open()
+	o_GuiC.SendLevel.Choose("2")
+	F_GuiLevelChanged()
+	T_Has(o_GuiC.LevelInfo.Text, "has to be higher", "warning")
+	F_GuiSave()
+	T_Has(o_TestSpy.Messages[1], "Input level", "Save is blocked")
+	T_Eq(IsObject(o_Gui), 1, "window is still open")
+	T_Eq(T_IniValue(v_ConfigIni, "SendLevel"), "1", "file is not changed")
+	o_GuiC.MinSendLevel.Choose("3")
+	F_GuiLevelChanged()
+	T_Has(o_GuiC.LevelInfo.Text, "OK", "correct")
+}
+
+Test_Window_Save_AppliesAtOnce()
+{
+	global
+	T_Open()
+	F_LoadConfig(v_ConfigIni)
+	o_GuiC.ShiftCapital.Value := 0
+	o_GuiC.MinSendLevel.Choose("3")
+	T_Fields("e", "ę")
+	F_GuiAdd()
+	F_GuiSave()
+	T_Eq(o_TestSpy.Messages.Length, 0, "no messages")
+	T_Eq(IsObject(o_Gui), 0, "window is closed")
+	T_Eq(T_Menu(), "1011", "Tray menu")
+	T_Eq(v_InputH.MinSendLevel . v_InputH.InProgress, "31", "InputHook")
+	T_Eq(a_BaseKey.Length . a_BaseKey[3] . a_Diacritic[3], "4e{U+0119}", "diacritics")
+	T_Eq(T_IniValue(v_ConfigIni, "ShiftCapital"), "0", "file")
+	T_Eq(FileExist(v_ConfigIni . ".bak") != "", 1, "backup")
+}
+
+Test_Window_Save_LetterNotAdded()	;user forgot to press Add next
+{
+	global
+	T_Open()
+	T_Fields("e", "ę")
+	F_GuiSave()
+	T_Has(o_TestSpy.Messages[1], "not in the list", "question")
+	T_Eq(T_IniValue(v_ConfigIni, "BaseKey", "Diacritic2"), "e", "answer Yes: saved")
+	T_Open2 := v_ConfigIni
+	F_GuiOpen(T_Open2)
+	T_Fields("l", "ł")
+	o_TestSpy.Answer := "No"
+	F_GuiSave()
+	T_Eq(T_IniValue(v_ConfigIni, "BaseKey", "Diacritic3"), "ERROR", "answer No: not saved")
+}
+
+Test_Window_Save_WrongLetter()
+{
+	global
+	T_Open()
+	F_GuiNewLetter()
+	T_Fields("e", "xyz")
+	o_TestSpy.Answer := "No"
+	F_GuiSave()
+	T_Eq(IsObject(o_Gui), 1, "window is still open, letter can be corrected")
+	o_TestSpy.Answer := "Yes"
+	F_GuiSave()
+	T_Eq(IsObject(o_Gui), 0, "saved without it")
+}
+
+Test_Window_SaveAs()
+{
+	global
+	local Old
+	T_Open()
+	Old := v_ConfigIni
+	T_Fields("e", "ę")
+	F_GuiAdd()
+	F_GuiSaveAs()
+	T_Eq(IsObject(o_Gui), 1, "cancelled: window is still open")
+	o_TestSpy.FileToSave := T_Dir . "\b"
+	F_GuiSaveAs()
+	T_Eq(v_ConfigIni, T_Dir . "\b.ini", "new file is used, extension is added")
+	T_Eq(T_IniValue(v_ConfigIni, "BaseKey", "Diacritic2") . T_IniValue(Old, "BaseKey", "Diacritic2"), "eERROR", "only the new file is changed")
+}
+
+Test_Window_NewFile()
+{
+	global
+	T_Open()
+	F_GuiNew()
+	T_Eq(o_GuiC.List.GetCount() . T_FieldsText(), "0", "empty")
+	F_GuiSave()
+	T_Has(o_TestSpy.Messages[1], "at least one letter", "Save is blocked")
+	T_Fields("e", "ę")
+	F_GuiAdd()
+	o_TestSpy.FileToSave := T_Dir . "\new.ini"
+	F_GuiSave()
+	T_Eq(v_ConfigIni . a_BaseKey[1], T_Dir . "\new.inie", "saved and used")
+}
+
+Test_Window_OpenOtherFile()
+{
+	global
+	T_Open()
+	o_TestSpy.FileToSelect := T_Ini("b.ini", {ShiftCapsLock: 0})
+	F_GuiOpenFile()
+	T_Eq(o_GuiC.ShiftCapsLock.Value, 0, "opened")
+	T_Eq(v_ConfigIni, T_Dir . "\a.ini", "configuration in use is not changed")
+}
+
+Test_Window_Cancel()
+{
+	global
+	local Text
+	T_Open()
+	Text := T_Read(v_ConfigIni)
+	F_GuiCancel()
+	T_Eq(o_TestSpy.Messages.Length . IsObject(o_Gui), "00", "without changes: closed, no question")
+	F_GuiOpen(v_ConfigIni)
+	o_GuiC.ShiftCapital.Value := 0
+	o_TestSpy.Answer := "No"
+	F_GuiCancel()
+	T_Eq(o_TestSpy.Messages.Length . IsObject(o_Gui), "11", "answer No: still open")
+	o_TestSpy.Answer := "Yes"
+	F_GuiCancel()
+	T_Eq(IsObject(o_Gui), 0, "answer Yes: closed")
+	T_Eq(T_Read(v_ConfigIni) == Text, 1, "file is not changed")
+}
+
+Test_Window_PausesOnlyWhenActive()
+{
+	global
+	T_Open()
+	F_GuiOnActivate(1, 0, 6, o_Gui.Hwnd)
+	T_Eq(v_InputH.InProgress, 0, "active")
+	F_GuiOnActivate(2, 0, 6, o_Gui.Hwnd)
+	T_Eq(v_InputH.InProgress, 0, "active, clicked")
+	F_GuiOnActivate(0, 0, 6, o_Gui.Hwnd)
+	T_Eq(v_InputH.InProgress, 1, "not active")
+	F_GuiOnActivate(0, 0, 6, o_Gui.Hwnd)
+	F_GuiOnActivate(1, 0, 6, o_Gui.Hwnd)
+	F_GuiCancel()
+	T_Eq(v_InputH.InProgress . v_OpenWindows, "10", "closed")
+}
+
+Test_Window_ListKeys()
+{
+	global
+	T_Open()
+	T_Eq(F_GuiOnKey(0x2D, 0, 0x100, o_GuiC.List.Hwnd), 0, "Insert is processed")
+	T_Eq(T_FieldsText(), "", "Insert: new letter")
+	F_GuiSelect(1)
+	F_GuiOnKey(0x2E, 0, 0x100, o_GuiC.List.Hwnd)
+	T_Eq(o_GuiConfig.Letters.Length, 0, "Delete: removed")
+	T_Fields("e", "ę")
+	T_Eq(F_GuiOnKey(0x2E, 0, 0x100, o_GuiC.Key.Hwnd), "", "Delete in a field is not changed")
+}
+
+Test_Window_Events()	;controls are really connected with functions
+{
+	global
+	T_Open()
+	F_GuiNewLetter()
+	ControlSetText("e", o_GuiC.Key)
+	Sleep(30)
+	ControlSetText("ę", o_GuiC.Dia)
+	Sleep(30)
+	T_Eq(T_FieldsText(), "eęEĘ", "fields")
+	PostMessage(0xF5, 0, 0, o_GuiC.Add)
+	Sleep(50)
+	T_Eq(o_GuiConfig.Letters.Length, 2, "Add next")
+	PostMessage(0x100, 0x24, 0, o_GuiC.List)	;key Home; selecting by script does not raise the event
+	Sleep(50)
+	T_Eq(T_FieldsText(), "aąAĄ", "list")
+	PostMessage(0xF5, 0, 0, o_GuiC.Save)
+	Sleep(100)
+	T_Eq(IsObject(o_Gui), 0, "Save")
+}
+
+Test_Window_TabOrder()
+{
+	global
+	local Hwnd := 0, Names := ""
+	T_Open()
+	T_Fields("e", "ę")
+	o_GuiC.Change.Enabled := true
+	Hwnd := o_GuiC.Open.Hwnd
+	Loop 30
+	{
+		Names .= GuiCtrlFromHwnd(Hwnd).Name . " "
+		Hwnd := DllCall("GetNextDlgTabItem", "Ptr", o_Gui.Hwnd, "Ptr", Hwnd, "Int", false, "Ptr")
+		if (Hwnd = o_GuiC.Open.Hwnd)
+			break
+	}
+	T_Eq(Names, "Open New OverallStatus ShiftCapital ShiftDiacritics ShiftCapsLock SendLevel MinSendLevel List Key Dia KeyS DiaS Auto Add Change Remove Save SaveAs Cancel ", "order")
+}
+
+Test_Window_AltLetters()
+{
+	global
+	local Used := "", Ctrl, M
+	T_Open()
+	for Ctrl in o_Gui
+		if (RegExMatch(Ctrl.Text, "&(\w)", &M))
+		{
+			T_Eq(InStr(Used, M[1]), 0, "Alt+" . M[1] . " is used once")
+			Used .= M[1]
+		}
+	T_Eq(StrLen(Used), 19, "number of letters")
+}
+
+Test_Window_OpenTwice()
+{
+	global
+	local Hwnd
+	T_Open()
+	Hwnd := o_Gui.Hwnd
+	F_GuiOpen(v_ConfigIni)
+	T_Eq(o_Gui.Hwnd, Hwnd, "the same window")
+}
+
+Test_Window_Hotstring()
+{
+	global
+	v_ConfigIni := T_Ini("a.ini")
+	T_Hotstring("sfconfig/")
+	T_Eq(IsObject(o_Gui), 1, "window")
+}
+
+Test_Start_NoIniFile_OpensWindow()
+{
+	global
+	F_InputArguments()
+	T_Eq(IsObject(o_Gui), 1, "window")
+	T_Eq(o_TestSpy.Exits[1], 1, "exit if nothing was saved")
+}
+
 ; - - - - - - - - - - - - - - TESTED SCRIPT - - - - - - - - - - - - - -
 #Include %A_ScriptDir%\SH_UnitTests_Common.ahk
 #Include %A_ScriptDir%\ShiftFunctions.ahk
