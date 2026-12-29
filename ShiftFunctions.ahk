@@ -21,7 +21,7 @@ SetWorkingDir(A_ScriptDir)		; Ensures a consistent starting directory.
 ;Testing: Alt+Tab, , asdf Shift+Home, Ąsi
 
 ; - - - - - - - - - - - - - - - - Executable section, beginning - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AppVersion			:= "2.1.0"
+AppVersion			:= "2.1.1"
 ;@Ahk2Exe-Let 				U_AppVersion=%A_PriorLine~U)^(.+"){1}(.+)".*$~$2% ; Keep these lines together
 ;Overrides the custom EXE icon used for compilation
 ;@Ahk2Exe-SetCopyright 		GNU GPL 3.x
@@ -181,6 +181,7 @@ F_Startup()
 	F_ApplySwitches()		;command line switches are more important than .ini file
 	F_InitiateInputHook()	;InputHook and Tray menu are the last ones, because they depend on configuration
 	F_MenuTray()			;initialize Tray menu
+	OnMessage(DllCall("RegisterWindowMessage", "Str", "ShiftFunctions_LastCharacter", "UInt"), F_SetLastCharacter)	;for other scripts, see ReadMe
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 ; Wrappers: the only places where this script acts on the outside world. SH_UnitTests.ahk sets o_TestSpy to record these actions instead of performing them.
@@ -692,6 +693,9 @@ F_OKD(ih, VK, SC)	;On Key Down. This function is run as the first one. If charac
 		F_FlagReset()
 	}	
 
+	if (v_WhatWasDown != "LShift") and (v_WhatWasDown != "RShift")
+		v_CLCounter 	:= c_CLReset	;only taps one after another are counted
+
 	Switch v_WhatWasDown, false
 	{
 		Case "LShift":
@@ -740,6 +744,8 @@ F_OCD(ih, Char)	;On Character Down; this function can interrupt "On Key Down"
 	{
 		if (IsCapsLock)	;Shift reverses CapsLock. Trick: because "SetStoreCapsLockMode" influences Send (small letters are inverted), the Unicode characters are sended out.
 			F_SendUnicode(!(IsShiftDown or IsShiftTapped))
+		else if (IsUpper(v_Char)) and (!IsShiftDown) and (!IsShiftTapped)	;sent by another script without Shift, so Shift must not be sent, too: it could change also the next letter
+			F_SendUnicode(true)
 		else
 			F_SendText((IsShiftDown or IsShiftTapped ? "+" : "") . v_Char)
 
@@ -757,6 +763,17 @@ F_SendUnicode(IsCapital)	;send letter v_Char as Unicode character; this way it d
 	global	;assume-global mode of operation
 
 	F_SendText(Format("{{}U+{:04x}{}}", Ord(IsCapital ? StrUpper(v_Char) : StrLower(v_Char))))
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_SetLastCharacter(NewChar, OldChar, *)	;message of another script, e.g. Hotstrings: OldChar (the last typed character, 0 = not known) was replaced on the screen by a text which ends with NewChar
+{
+	global	;assume-global mode of operation
+
+	if (OldChar != 0) and !(v_Char == Chr(OldChar))	;the next character was typed in the meantime
+		return
+	v_Char := Chr(NewChar)
+	if (f_SPA) and (f_Diacritics)	;Shift was already tapped, when the other script was still writing
+		F_SendDiacritic()
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_SendNotAlphaChar(f_IfShiftDown)
@@ -788,6 +805,8 @@ F_OKU(ih, VK, SC)	;On Key Up
 	Critical("On")	;in order to protect against situation when after diacritic capital letter is entered from nowhere.
 	; OutputDebug, % A_ThisFunc . A_Space . "B" . "`n"
 	local	WhatWasUp := GetKeyName(Format("vk{:x}sc{:x}", VK, SC))
+		,	IsShiftUp := (WhatWasUp = "LShift") or (WhatWasUp = "RShift")
+		,	IsShiftLast := (v_WhatWasDown = "LShift") or (v_WhatWasDown = "RShift")	;Shift was pressed as the last one
 	
 	if (f_WasReset)
 	{
@@ -799,14 +818,14 @@ F_OKU(ih, VK, SC)	;On Key Up
 	}
 
 	; OutputDebug, % A_ThisFunc . A_Space . "f_AOK_Down:" . f_AOK_Down . "`n"
-	if ((WhatWasUp = "LShift") or (WhatWasUp = "RShift"))
+	if (IsShiftUp)
 		and (WhatWasUp = v_WhatWasDown)
 		and (!f_AOK_Down)	;Any Other Key
 	{
 		f_SPA 	:= true	;Shift key (left or right) was Pressed Alone. When set, can be used together with next key press. Therefore it cannot be cleared before next key is pressed.
 		; OutputDebug, % "f_SPA:" . f_SPA . A_Space . "v_Char:" . v_Char . "`n"
 	}
-	else
+	else if (IsShiftUp) or (!IsShiftLast)	;otherwise it is a key which was pressed before Shift and is released later (fast typing): it does not cancel the tap
 	{
 		f_SPA 		:= false
 	,	v_CLCounter 	:= c_CLReset
@@ -822,7 +841,8 @@ F_OKU(ih, VK, SC)	;On Key Up
 		F_SendText("{Blind}{RShift Up}") ;additional safety feature to prevent "auto-capitalization" 
 	}	
 
-	if (f_Diacritics)
+	if (IsShiftUp)
+		and (f_Diacritics)
 		and (f_SPA)
 		and (v_Char)
 		{
@@ -830,7 +850,8 @@ F_OKU(ih, VK, SC)	;On Key Up
 			F_SendDiacritic()
 		}
 
-	if (f_CapsLock)
+	if (IsShiftUp)
+		and (f_CapsLock)
 		and (f_SPA)	;Shift key (left or right) was Pressed Alone.
 			F_CountShiftTaps()
 	

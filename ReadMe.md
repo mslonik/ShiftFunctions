@@ -432,6 +432,7 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 - To cancel / reset last Shift memory press immediately both Shift keys (Left Shift + Right Shift, \<LS D\> + \<RS D\>, \<LS U\> + \<RS U\>).
 * You can also specify configuration file (.ini) as command line parameter.
 * It is strongly recommended to run this application on operating system startup.
+* For authors of other scripts: if your script replaces the last typed character, tell **ShiftFunctions** what is on the screen now. Then tapped Shift changes the correct letter into a diacritic, e.g. `s` replaced by `S` gives `Ś`. Post the message registered as *ShiftFunctions_LastCharacter* (`RegisterWindowMessage`) to the main window of **ShiftFunctions**: *wParam* = code of the new character, *lParam* = code of the last typed character or 0. [Hotstrings](https://github.com/mslonik/Hotstrings) uses it together with *InputHookManager*.
 
 ## Tests
 - *SH_UnitTests.ahk*: automatic unit tests. Double click it to run all of them; no key is really pressed. They should be run after each change of *ShiftFunctions.ahk*.
@@ -455,6 +456,7 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 | 2.0.0   | 2026-12-26 | The first release for AutoHotkey v2, the same functions as in 1.3.19. |
 | 2.0.1   | 2026-12-26 | Simplified code. Fixed size of diacritic letter entered after tapped Shift when CapsLock is on. |
 | 2.1.0   | 2026-12-26 | Added configuration window: creating and changing of .ini files. |
+| 2.1.1   | 2026-12-29 | Fixed fast typing: Shift tapped before the previous key was released was ignored, e.g. `ś` instead of `Ś` at the beginning of a word. A capital letter sent by another script does not press Shift any more. Other scripts can tell which character is the last one (message *ShiftFunctions_LastCharacter*). |
 
 <br /><br />
 

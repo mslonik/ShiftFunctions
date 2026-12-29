@@ -49,6 +49,13 @@ Test_Letter_ShiftTapped()
 	T_Eq(o_TestSpy.Sent, "+aa", "only the first letter is capital")
 }
 
+Test_Letter_CapitalWithoutShift()	;sent by another script, e.g. automatic capital letter: Shift must not be pressed, it would also change the next letter
+{
+	global
+	T_Type("a", "A")
+	T_Eq(o_TestSpy.Sent, "{U+0041}", "sent")
+}
+
 Test_Letter_RightShiftTapped()
 {
 	global
@@ -264,6 +271,40 @@ Test_Diacritic_NextLetterIsNotCapital()
 	T_Eq(o_TestSpy.Sent, "a{BS}{U+0105}l", "sent")
 }
 
+Test_Diacritic_LetterReplacedByAnotherScript()	;e.g. Hotstrings changes "l" at the beginning of a sentence into "L"
+{
+	global
+	T_Polish()
+	T_Type("l")
+	F_SetLastCharacter(Ord("L"), Ord("l"))
+	T_Tap("LShift")
+	T_Eq(o_TestSpy.Sent, "l{BS}{U+0141}", "capital diacritic")
+	T_Type("l")
+	T_Type("w")
+	F_SetLastCharacter(Ord("L"), Ord("l"))
+	T_Eq(v_Char, "w", "the next letter was typed in the meantime")
+	F_SetLastCharacter(Ord("L"), 0)
+	T_Eq(v_Char, "L", "the previous letter is not known")
+}
+
+Test_Diacritic_ShiftTappedBeforeTheMessage()	;fast typing: Shift is tapped when the other script is still writing
+{
+	global
+	T_Polish()
+	T_Type("/")
+	T_Tap("LShift")
+	F_SetLastCharacter(Ord("l"), Ord("/"))
+	T_Eq(o_TestSpy.Sent, "{Blind}/{BS}{U+0142}", "diacritic")
+	T_Eq(f_SPA, 0, "the tap was used")
+	T_Type("a")
+	T_Type("/")
+	f_Diacritics := false
+	T_Tap("LShift")
+	o_TestSpy.Sent := ""
+	F_SetLastCharacter(Ord("l"), Ord("/"))
+	T_Eq(o_TestSpy.Sent, "", "function is disabled")
+}
+
 Test_Diacritic_LetterWithoutDiacritic()
 {
 	global
@@ -272,6 +313,59 @@ Test_Diacritic_LetterWithoutDiacritic()
 	T_Tap("LShift")
 	T_Type("a")
 	T_Eq(o_TestSpy.Sent, "b+a", "Shift works as Shift Capital")
+}
+
+Test_ShiftTap_PreviousKeyReleasedLater()	;fast typing: the previous key is still pressed when Shift is tapped, its release must not cancel the tap
+{
+	global
+	local i, Key
+	for i, Key in ["Space", "w", "1"]
+	{
+		T_Polish()
+		o_TestSpy.Sent := ""
+		F_FlagReset()
+		T_Down(Key)
+		F_OCD("", Key = "Space" ? " " : Key)
+		T_Tap("LShift")
+		T_Up(Key)
+		T_Type("l")
+		T_Tap("LShift")
+		T_Eq(o_TestSpy.Sent, (IsAlpha(Key) and Key != "Space" ? Key : "{Blind}" . (Key = "Space" ? " " : Key)) . "+l{BS}{U+0141}", "after " . Key)
+	}
+}
+
+Test_ShiftTap_CancelledByNextKey()	;a key pressed after Shift still cancels the tap
+{
+	global
+	T_Polish()
+	T_Tap("LShift")
+	T_Tap("Left")
+	T_Type("s")
+	T_Eq(o_TestSpy.Sent, "s", "sent")
+}
+
+Test_CapsLock_LetterBetweenTapsReleasedLater()	;tap, letter, tap, tap: these are not 3 taps
+{
+	global
+	T_Tap("LShift")
+	T_Down("w")
+	F_OCD("", "w")
+	T_Tap("LShift")
+	T_Up("w")
+	T_Tap("LShift")
+	T_Eq(o_TestSpy.CapsLock, 0, "CapsLock")
+}
+
+Test_CapsLock_PreviousKeyReleasedLater()
+{
+	global
+	T_Down("w")
+	F_OCD("", "w")
+	T_Tap("LShift")
+	T_Up("w")
+	T_Tap("LShift")
+	T_Tap("LShift")
+	T_Eq(o_TestSpy.CapsLock, 1, "after 3 taps")
 }
 
 Test_Diacritic_Disabled()
