@@ -140,6 +140,7 @@ T_TearDown()
 		o_Gui.Destroy()
 	SetTimer(F_ShiftTimerElapsed, 0)
 	SetWorkingDir(A_ScriptDir)
+	try DirDelete(T_Dir . "\configuration", true)
 	try FileDelete(T_Dir . "\*.*")	;only files; removing of the whole folder takes 0.5 s, so it is done once, at the end
 }
 

@@ -17,6 +17,7 @@ AppVersion	:= "test"
 o_TestSpy		:= ""
 T_Failures	:= []	;failures of the current test
 T_Checks		:= 0		;number of checks done by the current test
+T_Root		:= A_ScriptDir . "\.."	;folder of ShiftFunctions.ahk
 T_Dir		:= A_Temp . "\SH_UnitTests_" . DllCall("GetCurrentProcessId")
 OnError(T_OnError)
 T_RunAll()
@@ -625,6 +626,45 @@ Test_InputArguments_OneIniFile()
 	T_Eq(v_ConfigIni, "only.ini", "v_ConfigIni")
 }
 
+Test_InputArguments_SubfolderConfiguration()	;.ini files may be next to the application or in the subfolder "configuration"
+{
+	global
+	DirCreate("configuration"), T_Ini("configuration\only.ini")
+	F_InputArguments()
+	T_Eq(v_ConfigIni, "configuration\only.ini", "v_ConfigIni"), T_Has(o_TestSpy.Messages[1], "Only one .ini file", "message")
+	T_Ini("own.ini"), o_TestSpy.Messages := [], o_TestSpy.FileToSelect := "chosen.ini"
+	F_InputArguments()
+	T_Has(o_TestSpy.Messages[1], "More than one", "files of both folders are counted"), T_Eq(v_ConfigIni, "chosen.ini", "chosen file")
+}
+
+Test_InputArguments_NameOfFile()	;"Polish.ini" in a shortcut works also after the file was moved to the subfolder
+{
+	global
+	DirCreate("configuration"), T_Ini("configuration\Polish.ini")
+	A_Args := ["Polish.ini", "-scdisable"], F_InputArguments(), T_Eq(v_ConfigIni, "configuration\Polish.ini", "subfolder")
+	A_Args := ["configuration\Polish.ini"], F_InputArguments(), T_Eq(v_ConfigIni, "configuration\Polish.ini", "name with the subfolder")
+	A_Args := [T_Dir . "\configuration\Polish.ini"], F_InputArguments(), T_Eq(v_ConfigIni, T_Dir . "\configuration\Polish.ini", "full path")
+	A_Args := ["Other.ini"], F_InputArguments(), T_Eq(v_ConfigIni, "Other.ini", "a missing file is not changed")
+	T_Ini("Polish.ini"), A_Args := ["Polish.ini"], F_InputArguments(), T_Eq(v_ConfigIni, "Polish.ini", "own file next to the application is more important")
+	T_Eq(o_TestSpy.Messages.Length, 0, "no questions")
+}
+
+Test_ConfigFolder()	;where the windows for choosing and saving of a file are opened
+{
+	global
+	T_Eq(F_ConfigFolder(), T_Dir, "no subfolder"), DirCreate("configuration"), T_Eq(F_ConfigFolder(), T_Dir . "\configuration", "subfolder")
+	T_Ini("own.ini"), T_Eq(F_ConfigFolder(), T_Dir, "own file next to the application")
+}
+
+Test_ExamplesArePacked()	;executable file contains all files from the subfolder
+{
+	global
+	local	Source := FileRead(T_Root . "\ShiftFunctions.ahk", "UTF-8"), Count := 0
+	Loop Files, T_Root . "\configuration\*.ini"
+		Count++, T_Has(Source, 'FileInstall("configuration\' . A_LoopFileName . '", "configuration\' . A_LoopFileName . '")', A_LoopFileName)
+	T_Eq(Count, 7, "number of examples")
+}
+
 Test_InputArguments_ManyIniFiles_Yes()
 {
 	global
@@ -664,7 +704,7 @@ Test_AllShippedIniFiles()
 {
 	global
 	local Count := 0, File, Keys, i, Key, Text
-	Loop Files, A_ScriptDir . "\*.ini"
+	Loop Files, T_Root . "\configuration\*.ini"
 	{
 		Count++
 		File := T_Dir . "\" . A_LoopFileName
@@ -1258,12 +1298,12 @@ Test_Manager_Switch()	;Tray menu
 Test_Manager_CopyIsComplete()	;files from the repository InputHookManager; versions have to be the same
 {
 	global
-	local	Manager := FileRead(A_ScriptDir . "\InputHookManager\InputHookManager.ahk", "UTF-8"), M := ""
+	local	Manager := FileRead(T_Root . "\InputHookManager\InputHookManager.ahk", "UTF-8"), M := ""
 	RegExMatch(Manager, 'static Version := "([\d.]+)"', &M), T_Eq(M[1], T_InputHookClient.Version, "version")
-	T_Has(FileRead(A_ScriptDir . "\ShiftFunctions.ahk", "UTF-8"), "AddResource InputHookManager\InputHookManager.ahk", "executable file contains the manager")
+	T_Has(FileRead(T_Root . "\ShiftFunctions.ahk", "UTF-8"), "AddResource InputHookManager\InputHookManager.ahk", "executable file contains the manager")
 }
 
 ; - - - - - - - - - - - - - - TESTED SCRIPT - - - - - - - - - - - - - -
-#Include %A_ScriptDir%\SH_UnitTests_Common.ahk
-#Include %A_ScriptDir%\ShiftFunctions.ahk
+#Include SH_UnitTests_Common.ahk
+#Include ..\ShiftFunctions.ahk
 #Warn All, StdOut	;otherwise warning is displayed in a window and tests are waiting for user

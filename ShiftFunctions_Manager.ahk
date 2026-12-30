@@ -7,7 +7,7 @@
 	Notes:		Not to be run alone, it is included by ShiftFunctions.ahk. Save this file as UTF-8 with BOM.
 */
 #Requires AutoHotkey v2.0
-#Include %A_ScriptDir%\InputHookManager\InputHookClient.ahk
+#Include InputHookManager\InputHookClient.ahk
 
 class T_ManagerInput	;stands for InputHook: the same methods and properties
 {

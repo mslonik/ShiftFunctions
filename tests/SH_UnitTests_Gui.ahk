@@ -10,6 +10,7 @@ AppVersion	:= "test"
 o_TestSpy		:= ""
 T_Failures	:= []	;failures of the current test
 T_Checks		:= 0		;number of checks done by the current test
+T_Root		:= A_ScriptDir . "\.."	;folder of ShiftFunctions.ahk
 T_Dir		:= A_Temp . "\SH_UnitTests_" . DllCall("GetCurrentProcessId")
 OnError(T_OnError)
 T_RunAll()
@@ -32,7 +33,7 @@ T_Letters(Config)	;all letters in one string
 ; - - - - - - - - - - - - - - TEXT OF .INI FILE - - - - - - - - - - - - - -
 Test_Parse_Polish()
 {
-	Config := F_GuiParseIni(T_Read(A_ScriptDir . "\Polish.ini"))
+	Config := F_GuiParseIni(T_Read(T_Root . "\configuration\Polish.ini"))
 	T_Eq(T_Letters(Config), "aąAĄ cćCĆ eęEĘ lłLŁ nńNŃ oóOÓ sśSŚ xźXŹ zżZŻ", "letters")
 	T_Eq(Config.SendLevel . Config.MinSendLevel, "12", "levels")
 }
@@ -54,7 +55,7 @@ Test_Parse_EmptyText()
 Test_Build_AllShippedFiles_Unchanged()	;missing global parameters are added, because without them messages are displayed on each start; everything else stays
 {
 	Count := 0
-	Loop Files, A_ScriptDir . "\*.ini"
+	Loop Files, T_Root . "\configuration\*.ini"
 	{
 		Count++
 		Old := T_Read(A_LoopFileFullPath)
@@ -75,7 +76,7 @@ Test_Build_AllShippedFiles_Unchanged()	;missing global parameters are added, bec
 
 Test_Build_ChangesOnlyOneLine()
 {
-	Old := T_Read(A_ScriptDir . "\Polish.ini")
+	Old := T_Read(T_Root . "\configuration\Polish.ini")
 	Config := F_GuiParseIni(Old)
 	Before := Config.ShiftCapital
 	Config.ShiftCapital := !Before
@@ -84,7 +85,7 @@ Test_Build_ChangesOnlyOneLine()
 
 Test_Build_AddLetter_KeepsFooter()
 {
-	Old := T_Read(A_ScriptDir . "\Polish.ini")
+	Old := T_Read(T_Root . "\configuration\Polish.ini")
 	Config := F_GuiParseIni(Old)
 	Config.Letters.Push(F_GuiLetter("u", "ů", "U", "Ů"))
 	New := F_GuiBuildIni(Old, Config)
@@ -95,7 +96,7 @@ Test_Build_AddLetter_KeepsFooter()
 
 Test_Build_RemoveMiddle_Renumbers()
 {
-	Old := T_Read(A_ScriptDir . "\Czech.ini")
+	Old := T_Read(T_Root . "\configuration\Czech.ini")
 	Config := F_GuiParseIni(Old)
 	Count := Config.Letters.Length
 	Third := Config.Letters[3].Key
@@ -110,7 +111,7 @@ Test_Build_RemoveMiddle_Renumbers()
 
 Test_Build_RemoveLast_KeepsFooter()
 {
-	Old := T_Read(A_ScriptDir . "\Polish.ini")
+	Old := T_Read(T_Root . "\configuration\Polish.ini")
 	Config := F_GuiParseIni(Old)
 	Config.Letters.Pop()
 	T_Eq(SubStr(F_GuiBuildIni(Old, Config), -3000) == SubStr(Old, -3000), 1, "comments at the end")
@@ -702,7 +703,7 @@ Test_Related_Characters()
 
 Test_Related_AllShippedDiacriticsAreKnown()	;everything used in shipped files can be found, also when key is different, e.g. x → ź
 {
-	Loop Files, A_ScriptDir . "\*.ini"
+	Loop Files, T_Root . "\configuration\*.ini"
 		for L in F_GuiParseIni(T_Read(A_LoopFileFullPath)).Letters
 			for Char in [L.Dia, L.DiaS]
 				if (Char != "") and (Ord(Char) > 127)
@@ -832,6 +833,6 @@ Test_Pick_F4()
 }
 
 ; - - - - - - - - - - - - - - TESTED SCRIPT - - - - - - - - - - - - - -
-#Include %A_ScriptDir%\SH_UnitTests_Common.ahk
-#Include %A_ScriptDir%\ShiftFunctions.ahk
+#Include SH_UnitTests_Common.ahk
+#Include ..\ShiftFunctions.ahk
 #Warn All, StdOut	;otherwise warning is displayed in a window and tests are waiting for user

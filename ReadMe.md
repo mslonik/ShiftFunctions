@@ -337,9 +337,16 @@ You do not have to install anything: the helper program is in the folder *InputH
 
 ## Installation
 1. Install [AutoHotkey](https://www.autohotkey.com/) version 2.0 or later.
-2. Download this repository: button *Code* → *Download ZIP*, or `git clone`. Keep all files together: *ShiftFunctions.ahk* needs *ShiftFunctions_Gui.ahk*, *ShiftFunctions_Manager.ahk* and the folder *InputHookManager*.
+2. Download this repository: button *Code* → *Download ZIP*, or `git clone`. Keep all files together: *ShiftFunctions.ahk* needs *ShiftFunctions_Gui.ahk*, *ShiftFunctions_Manager.ahk* and the folders *InputHookManager* and *configuration*.
 3. Run *ShiftFunctions.ahk*.
-4. You will be asked to choose a configuration (.ini) file. If there is none, you can create it in the [configuration window](#configuration-window).
+4. You will be asked to choose a configuration (.ini) file from the folder *configuration*, e.g. *Polish.ini*. If there is none, you can create it in the [configuration window](#configuration-window).
+
+| Folder | Content |
+| :----- | :------ |
+| *configuration* | Configuration (.ini) files. Your own files can be here or next to *ShiftFunctions.ahk*, both places are searched. |
+| *InputHookManager* | [Helper program](#common-keyboard-with-hotstrings-inputhookmanager) which reads the keyboard. |
+| *tests* | [Tests](#tests), only for developers. |
+| *attachments* | Pictures for this page. |
 
 ### Executable file
 The executable file (*ShiftFunctions.exe*) is not stored in this repository anymore, **for security reasons**:
@@ -399,7 +406,7 @@ The following options are available:
 - The remaining options are standard ones of AutoHotkey. Some of them are not displayed by the executable file.
 
 ### Configuration window
-Choose *Configuration…* from the tray menu or enter the hotstring *sfconfig/*. The window creates and changes configuration (.ini) files, so it is not necessary to edit them in a text editor. If there is no .ini file when the application is started, you are asked whether to open this window. If you answer *No*, **ShiftFunctions.exe** unpacks its example .ini files and you can choose one of them. Existing .ini files are never deleted or replaced on start, and examples are not added to them.
+Choose *Configuration…* from the tray menu or enter the hotstring *sfconfig/*. The window creates and changes configuration (.ini) files, so it is not necessary to edit them in a text editor. If there is no .ini file when the application is started, you are asked whether to open this window. If you answer *No*, **ShiftFunctions.exe** unpacks its example .ini files to the folder *configuration* and you can choose one of them. Existing .ini files are never deleted or replaced on start, and examples are not added to them.
 
 ![Configuration window](attachments/ConfigurationWindow.png)
 
@@ -440,7 +447,7 @@ For example in order to run **ShiftFunctions.exe** with *-scdisable*:
 
 Now you can add the shortcut file e.g. to *Startup* folder.
 
-You can also specify configuration file (.ini) as command line parameter.
+You can also specify configuration file (.ini) as command line parameter, e.g. `ShiftFunctions.ahk Polish.ini`. Then you are not asked about the file at each start. A name without a folder is searched next to the application and in the folder *configuration*.
 
 ### Hotstrings
 List of available hotstrings (like shortcuts, but without keyboard modifiers) left click on system tray, next right click icon of **ShiftFunctions** and finally left click on *Hotstrings*:
@@ -455,6 +462,7 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 * The folder *InputHookManager* is a copy of the [repository](https://github.com/mslonik/InputHookManager) with the same name, license MIT.
 
 ## Tests
+All tests are in the folder *tests*:
 - *SH_UnitTests.ahk*: automatic unit tests. Double click it to run all of them; no key is really pressed. They should be run after each change of *ShiftFunctions.ahk*.
 - *SH_UnitTests_Gui.ahk*: the same for the configuration window. Common part of both files is in *SH_UnitTests_Common.ahk*.
 - *TESTS.md*: list of tests to be done manually, with real keyboard.
@@ -478,6 +486,7 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 | 2.1.0   | 2026-12-26 | Added configuration window: creating and changing of .ini files. |
 | 2.1.1   | 2026-12-29 | Fixed fast typing: Shift tapped before the previous key was released was ignored, e.g. `ś` instead of `Ś` at the beginning of a word. A capital letter sent by another script does not press Shift any more. Other scripts can tell which character is the last one (message *ShiftFunctions_LastCharacter*). |
 | 2.2.0   | 2026-12-30 | Tray menu → *Use InputHookManager*: one helper program reads the keyboard for **ShiftFunctions** and **Hotstrings**. Off by default. |
+| 2.2.1   | 2026-12-30 | Configuration files moved to the folder *configuration*, tests to the folder *tests*. Files next to the application, and shortcuts with a name like *Polish.ini*, work as before. |
 
 <br /><br />
 

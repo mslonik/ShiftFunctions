@@ -21,7 +21,7 @@ SetWorkingDir(A_ScriptDir)		; Ensures a consistent starting directory.
 ;Testing: Alt+Tab, , asdf Shift+Home, Ąsi
 
 ; - - - - - - - - - - - - - - - - Executable section, beginning - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AppVersion			:= "2.2.0"
+AppVersion			:= "2.2.1"
 ;@Ahk2Exe-Let 				U_AppVersion=%A_PriorLine~U)^(.+"){1}(.+)".*$~$2% ; Keep these lines together
 ;Overrides the custom EXE icon used for compilation
 ;@Ahk2Exe-SetCopyright 		GNU GPL 3.x
@@ -129,8 +129,8 @@ F_Hotstring(ThisHotkey)	;one function for all hotstrings, so SH_UnitTests.ahk ca
 }
 ; - - - - - - - - - - - - - - GLOBAL HOTKEYS: END- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-#Include %A_ScriptDir%\ShiftFunctions_Gui.ahk	;configuration window
-#Include %A_ScriptDir%\ShiftFunctions_Manager.ahk	;connection with InputHookManager
+#Include ShiftFunctions_Gui.ahk	;configuration window
+#Include ShiftFunctions_Manager.ahk	;connection with InputHookManager
 
 ; - - - - - - - - - - - - - - DEFINITIONS OF FUNCTIONS: BEGINNING- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_SetDefaults()	;default values of all global variables; called also by SH_UnitTests.ahk before each test
@@ -283,9 +283,14 @@ F_SelectFile()	;returns full path or empty string if user cancelled
 	F_PauseInput()
 	if (IsObject(o_Gui))
 		o_Gui.Opt("+OwnDialogs")
-	FileName := FileSelect(, A_ScriptDir, A_ScriptName . A_Space . "Select one *.ini file:", "Configuration files (*.ini)")
+	FileName := FileSelect(, F_ConfigFolder(), A_ScriptName . A_Space . "Select one *.ini file:", "Configuration files (*.ini)")
 	F_ResumeInput()
 	return FileName
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_ConfigFolder()	;where the windows for choosing and saving of configuration (.ini) files are opened: subfolder "configuration", unless there are own .ini files next to the application
+{
+	return A_WorkingDir . (DirExist("configuration") and !FileExist("*.ini") ? "\configuration" : "")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_SelectSaveFile()	;returns full path or empty string if user cancelled
@@ -298,7 +303,7 @@ F_SelectSaveFile()	;returns full path or empty string if user cancelled
 	F_PauseInput()
 	if (IsObject(o_Gui))
 		o_Gui.Opt("+OwnDialogs")
-	FileName := FileSelect("S", A_ScriptDir . "\MyConfiguration.ini", A_ScriptName . A_Space . "Save configuration as:", "Configuration files (*.ini)")
+	FileName := FileSelect("S", F_ConfigFolder() . "\MyConfiguration.ini", A_ScriptName . A_Space . "Save configuration as:", "Configuration files (*.ini)")
 	F_ResumeInput()
 	return FileName
 }
@@ -966,20 +971,22 @@ F_UnpackIniFiles()	;examples of configuration are packed only into executable; r
 {
 	if (!A_IsCompiled)
 		return false
-	FileInstall("Czech.ini", "Czech.ini")
-	FileInstall("German1.ini", "German1.ini")
-	FileInstall("German2.ini", "German2.ini")
-	FileInstall("Norwegian.ini", "Norwegian.ini")
-	FileInstall("Polish.ini", "Polish.ini")
-	FileInstall("Slovakian1.ini", "Slovakian1.ini")
-	FileInstall("Slovakian2.ini", "Slovakian2.ini")
+	if (!DirExist("configuration"))
+		DirCreate("configuration")
+	FileInstall("configuration\Czech.ini", "configuration\Czech.ini")
+	FileInstall("configuration\German1.ini", "configuration\German1.ini")
+	FileInstall("configuration\German2.ini", "configuration\German2.ini")
+	FileInstall("configuration\Norwegian.ini", "configuration\Norwegian.ini")
+	FileInstall("configuration\Polish.ini", "configuration\Polish.ini")
+	FileInstall("configuration\Slovakian1.ini", "configuration\Slovakian1.ini")
+	FileInstall("configuration\Slovakian2.ini", "configuration\Slovakian2.ini")
 	return true
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_InputArguments()
 {
 	global	;assume-global mode of operation
-	local	n := 0, param := "", IniParam := "", Counter := 0, FileTemp := "", Answer := ""
+	local	n := 0, param := "", IniParam := "", Counter := 0, FileTemp := "", Answer := "", Folder := ""
 
 	for n, param in A_Args
 		if (InStr(param, ".ini", false))
@@ -987,12 +994,12 @@ F_InputArguments()
 
 	if (IniParam = "")
 	{
-		if (FileExist("*.ini"))
-			Loop Files, "*.ini"
+		for Folder in ["", "configuration\"]	;next to the application and in the subfolder
+			Loop Files, Folder . "*.ini"
 			{
 				Counter++
 				if (Counter = 1)
-					FileTemp := A_LoopFileName
+					FileTemp := Folder . A_LoopFileName
 			}
 		if (Counter = 0)
 		{
@@ -1030,7 +1037,7 @@ F_InputArguments()
 		{
 			Answer := F_MsgBox(c_MB_I_AsteriskInfo + 4, A_ScriptName, "More than one .ini file was found in the following folder:"
 				. "`n`n"
-				. A_ScriptDir
+				. F_ConfigFolder()
 				. "`n`n"
 				. "Would you like to choose one of the .ini files manually now?")
 			if (Answer = "No")
@@ -1046,7 +1053,7 @@ F_InputArguments()
 	}	
 	else
 	{
-		v_ConfigIni := IniParam
+		v_ConfigIni := (!FileExist(IniParam)) and (FileExist("configuration\" . IniParam)) ? "configuration\" . IniParam : IniParam	;e.g. "Polish.ini" from a shortcut which was made before the subfolder existed
 	}
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

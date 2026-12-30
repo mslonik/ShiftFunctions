@@ -2,7 +2,7 @@
 
 *SH_UnitTests.ahk* checks the logic, but it does not press real keys. This list covers the rest: real keyboard, the InputHook and other applications.
 
-Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* and *SH_UnitTests_Gui.ahk* (all tests have to pass), then run *ShiftFunctions.ahk* with *Polish.ini* and open Notepad. "Tap" means: press and release alone.
+Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* and *SH_UnitTests_Gui.ahk* (all tests have to pass), then run *ShiftFunctions.ahk* from the main folder with *Polish.ini* and open Notepad. "Tap" means: press and release alone.
 
 | No. | Action | Expected | v1.1 | v2 |
 | --: | :----- | :------- | :--: | :-: |
@@ -40,7 +40,7 @@ Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* and *SH_Un
 
 ## Configuration window
 
-Before start: make a copy of *Polish.ini*, e.g. *Test.ini*, and use this copy. Tests 1 to 8: keyboard only, without mouse.
+Before start: make a copy of *configuration\Polish.ini*, e.g. *Test.ini*, and use this copy. Tests 1 to 8: keyboard only, without mouse.
 
 | No. | Action | Expected | Result |
 | --: | :----- | :------- | :----: |
@@ -60,6 +60,7 @@ Before start: make a copy of *Polish.ini*, e.g. *Test.ini*, and use this copy. T
 | 14 | Insert; key `a`, Tab, F4; choose `á` with arrows, Enter | List of characters for `a` with names; `á` and `Á` are in the fields | |
 | 15 | Insert; key `x`, press *…* with mouse, change the letter to `z`, double click `ž` | `x`, `ž`, `X`, `Ž` in the fields | |
 | 16 | Press the second *…* (in the part *Shift before*), choose another character; open it again and press Esc | Only this field is changed; Esc changes nothing | |
-| 17 | Start *ShiftFunctions.ahk* in a folder without .ini files (copy also *ShiftFunctions_Gui.ahk*), answer Yes | Question, then the window; application works after saving, exits after Cancel | |
-| 18 | The same, answer No | *.ahk*: application exits. *.exe*: examples are unpacked and one of them can be chosen | |
+| 17 | Start *ShiftFunctions.ahk* in a folder without .ini files (copy also *ShiftFunctions_Gui.ahk*, *ShiftFunctions_Manager.ahk* and the folder *InputHookManager*), answer Yes | Question, then the window; application works after saving, exits after Cancel | |
+| 18 | The same, answer No | *.ahk*: application exits. *.exe*: examples are unpacked to the folder *configuration* and one of them can be chosen | |
 | 19 | Start *.exe* in a folder with only one .ini file | This file is used and not changed, no other .ini files are added | |
+| 20 | Start *ShiftFunctions.ahk* with the parameter `Polish.ini` | No question, *configuration\Polish.ini* is used | |
