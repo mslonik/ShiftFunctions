@@ -1121,6 +1121,148 @@ Test_CheckDuplicates_FindsScript()	;plan no. 13
 	}
 }
 
+; - - - - - - - - - - - - - - INPUTHOOKMANAGER - - - - - - - - - - - - - -
+T_UseManager()
+{
+	global
+	f_UseManager := true
+	T_Polish()
+}
+
+Test_Manager_OrdinaryTyping()	;letters go directly to the screen, nothing is sent
+{
+	global
+	T_UseManager()
+	T_MType("a"), T_MType("1"), T_MDown("LShift"), T_MType("b", "B"), T_MUp("LShift"), T_MType("c")
+	T_Eq(o_TestSpy.Changes, "", "changes")
+	T_Eq(o_TestSpy.Sent . o_TestSpy.ShiftUps, "", "nothing is sent, also no additional Shift Up")
+	T_Eq(o_TestSpy.Catch, 0, "nothing is held back")
+}
+
+Test_Manager_Diacritic()
+{
+	global
+	T_UseManager()
+	T_MType("a"), T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "1|ą| ", "small")
+	T_MType("l"), T_MTap("RShift"), T_MTap("RShift"), T_Eq(o_TestSpy.Changes, "1|ą| 1|ł| ", "only once")
+	o_TestSpy.Changes := "", f_SPA := false, T_MType("x"), T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "", "letter without diacritic")
+}
+
+Test_Manager_CapitalIsHeldBack()
+{
+	global
+	T_UseManager()
+	T_MType(" "), T_MDown("LShift"), T_Eq(o_TestSpy.Catch, 0, "Shift may be held down"), T_MUp("LShift"), T_Eq(o_TestSpy.Catch, 1, "after the tap")
+	T_MType("l", , true), T_Eq(o_TestSpy.Changes, "1|L| ", "capital"), T_Eq(o_TestSpy.Catch, 0, "only one letter")
+	T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "1|L| 1|Ł| ", "capital diacritic")
+	T_MType("a"), T_Eq(o_TestSpy.Changes, "1|L| 1|Ł| ", "the next letter is small")
+}
+
+Test_Manager_CapitalInFastTyping()	;the previous key is released after Shift
+{
+	global
+	T_UseManager()
+	T_MDown("Space"), F_ManagerChar(" ", false), T_MDown("LShift"), T_MUp("LShift"), T_MUp("Space"), T_Eq(o_TestSpy.Catch, 1, "still held back")
+	T_MType("a", , true), T_Eq(o_TestSpy.Changes, "1|A| ", "capital")
+}
+
+Test_Manager_TapIsCancelled()
+{
+	global
+	local	Key := ""
+	for Key in ["LControl", "Backspace", "Left"]
+	{
+		T_SetUp(), T_UseManager()
+		T_MTap("LShift"), T_MTap(Key), T_Eq(o_TestSpy.Catch, 0, Key), T_MType("a"), T_Eq(o_TestSpy.Changes, "", Key)
+	}
+	T_SetUp(), T_UseManager()
+	T_MTap("LShift"), F_ManagerChar(Chr(27), false), T_Eq(o_TestSpy.Changes, "", "Esc is not changed"), T_MType("a"), T_Eq(o_TestSpy.Changes, "", "after Esc")
+}
+
+Test_Manager_MouseOrAnotherWindow()
+{
+	global
+	T_UseManager()
+	T_MType("a"), F_ManagerForget(), T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "", "the letter is somewhere else"), T_Eq(o_TestSpy.Catch, 1, "but the next one will be capital")
+	F_ManagerForget(), T_Eq(o_TestSpy.Catch, 0, "cancelled by the mouse")
+	T_MDown("LShift"), F_ManagerForget(), T_MUp("LShift"), T_Eq(o_TestSpy.Catch, 0, "Shift + click is not a tap")
+}
+
+Test_Manager_OtherCharacters()
+{
+	global
+	T_UseManager()
+	T_MTap("LShift"), T_MType("1", , true), T_Eq(o_TestSpy.Changes, "1|" . F_WithShift("1") . "| ", "digit"), T_Eq(F_WithShift("1") == "1", 0, "digit is changed")
+	o_TestSpy.Changes := "", T_MTap("LShift"), T_MType("Enter", "`n", true), T_Eq(o_TestSpy.Changes, "1|`n|+{Enter} ", "Enter, as without InputHookManager")
+	o_TestSpy.Changes := "", T_MTap("LShift"), T_MType("Tab", "`t", true), T_Eq(o_TestSpy.Changes, "1|`t|+{Tab} ", "Tab")
+	o_TestSpy.Changes := "", T_MTap("LShift"), T_MType("Space", " ", true), T_Eq(o_TestSpy.Changes, "", "Space"), T_Eq(o_TestSpy.Catch, 0, "Space ends it")
+}
+
+Test_Manager_CapsLock()
+{
+	global
+	T_UseManager()
+	T_MTap("LShift"), T_MTap("LShift"), T_MTap("LShift"), T_Eq(o_TestSpy.CapsLock, 1, "3 taps"), T_Eq(o_TestSpy.Catch, 0, "nothing is held back")
+	T_MType("l", "L"), T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "1|Ł| ", "diacritic")
+	T_MType("a", "A"), T_MType(" "), T_MTap("LShift"), T_MType("a", "A", true), T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "1|Ł| 1|a| 1|ą| ", "Shift reverses CapsLock")
+	T_MTap("LShift"), T_MType("b", "B", true), T_MTap("LShift"), T_MTap("LShift"), T_Eq(o_TestSpy.CapsLock, 1, "taps are not one after another"), T_MTap("LShift"), T_Eq(o_TestSpy.CapsLock, 0, "3 taps again")
+}
+
+Test_Manager_BothShifts()
+{
+	global
+	T_UseManager()
+	T_MType("a"), T_MDown("LShift"), T_MDown("RShift"), T_MUp("LShift"), T_MUp("RShift")
+	T_Eq(o_TestSpy.Changes, "", "not changed"), T_Eq(o_TestSpy.Catch, 0, "nothing is held back")
+}
+
+Test_Manager_FunctionsOff()
+{
+	global
+	T_UseManager()
+	f_Capital := false
+	T_MTap("LShift"), T_Eq(o_TestSpy.Catch, 0, "Capital is off"), T_MType("a"), T_Eq(o_TestSpy.Changes, "", "Capital is off"), T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "1|ą| ", "Diacritics is on")
+	f_Capital := true, f_Diacritics := false, o_TestSpy.Changes := ""
+	T_MType("a"), T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "", "Diacritics is off")
+}
+
+Test_Manager_ChangeIsRefused()	;the cursor was moved in the meantime
+{
+	global
+	T_UseManager()
+	o_TestSpy.ChangeResult := 2
+	T_MTap("LShift"), T_MType("a"), o_TestSpy.ChangeResult := 1, T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "1|A| 1|ą| ", "the small letter is on the screen")
+}
+
+Test_Manager_LastCharacterFromHotstrings()	;automatic capital letter
+{
+	global
+	T_UseManager()
+	T_MType("a"), F_SetLastCharacter(Ord("A"), Ord("a")), T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "1|Ą| ", "capital diacritic")
+	T_MType("/"), F_SetLastCharacter(Ord("l"), Ord("x")), T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "1|Ą| 1|ł| ", "messages come in the right order, so nothing has to be compared")
+	o_TestSpy.Changes := "", T_MTap("LShift"), F_SetLastCharacter(Ord("a"), 0), T_Eq(o_TestSpy.Changes, "", "nothing is changed without a key")
+}
+
+Test_Manager_Switch()	;Tray menu
+{
+	global
+	v_ConfigIni := T_Ini("a.ini"), A_Args := ["-scdisable", "old.ini"]
+	F_MenuTray()
+	F_ToggleManager()
+	T_Eq(T_IniValue(v_ConfigIni, "UseInputHookManager"), "1", "saved"), T_Has(o_TestSpy.Messages[1], "InputHookManager will read", "message"), T_Has(o_TestSpy.Restarted, '"' . v_ConfigIni . '" "-scdisable"', "restart with the same parameters"), T_Eq(InStr(o_TestSpy.Restarted, "old.ini"), 0, "old file")
+	f_UseManager := true, F_MenuTray(), F_ToggleManager()
+	T_Eq(T_IniValue(v_ConfigIni, "UseInputHookManager"), "0", "off")
+	o_TestSpy.Messages := [], F_Status(), T_Has(o_TestSpy.Messages[1], "read by InputHookManager", "status")
+}
+
+Test_Manager_CopyIsComplete()	;files from the repository InputHookManager; versions have to be the same
+{
+	global
+	local	Manager := FileRead(A_ScriptDir . "\InputHookManager\InputHookManager.ahk", "UTF-8"), M := ""
+	RegExMatch(Manager, 'static Version := "([\d.]+)"', &M), T_Eq(M[1], T_InputHookClient.Version, "version")
+	T_Has(FileRead(A_ScriptDir . "\ShiftFunctions.ahk", "UTF-8"), "AddResource InputHookManager\InputHookManager.ahk", "executable file contains the manager")
+}
+
 ; - - - - - - - - - - - - - - TESTED SCRIPT - - - - - - - - - - - - - -
 #Include %A_ScriptDir%\SH_UnitTests_Common.ahk
 #Include %A_ScriptDir%\ShiftFunctions.ahk

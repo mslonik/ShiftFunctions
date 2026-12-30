@@ -317,9 +317,27 @@ or any other AutoHotkey script.
 
 Any character modified by **ShiftFunctions** script is fed back (send back) to keyboard input buffer. Thanks to that modified characters (e.g. diacritic characters) can be part of AutoHotkey triggerstrings.
 
+### Common keyboard with [Hotstrings](https://github.com/mslonik/Hotstrings) (InputHookManager)
+Normally **ShiftFunctions** reads the keyboard itself: it blocks each letter and sends it again. If **Hotstrings** is running, too, both programs read the same keys and write at the same time.
+
+From version 2.2.0 both can use one small helper program, [InputHookManager](https://github.com/mslonik/InputHookManager). It reads the keyboard once, asks first **ShiftFunctions** and then **Hotstrings**, and only it writes to the screen:
+
+`keyboard → InputHookManager → ShiftFunctions → Hotstrings → screen`
+
+To switch it on: tray menu → *Use InputHookManager*. The application is restarted. To switch it off, choose the same position again. It is off by default. The setting is saved in the configuration (.ini) file as *UseInputHookManager*.
+
+| | Switched off | Switched on |
+| :--- | :--- | :--- |
+| Ordinary letters | blocked and sent again | go directly to the screen |
+| Letter after tapped *Shift* | the same | held back for less than a millisecond, until **ShiftFunctions** answers |
+| Order of starting **ShiftFunctions** and **Hotstrings** | important | not important |
+| Functions, settings, hotstrings | | the same |
+
+You do not have to install anything: the helper program is in the folder *InputHookManager* and inside of the executable file. It starts and closes automatically and has no icon. In the *Task Manager* it is called *AutoHotkey* or *ShiftFunctions*. It can be used also without **Hotstrings**.
+
 ## Installation
 1. Install [AutoHotkey](https://www.autohotkey.com/) version 2.0 or later.
-2. Download this repository: button *Code* → *Download ZIP*, or `git clone`. Keep *ShiftFunctions.ahk* and *ShiftFunctions_Gui.ahk* in the same folder.
+2. Download this repository: button *Code* → *Download ZIP*, or `git clone`. Keep all files together: *ShiftFunctions.ahk* needs *ShiftFunctions_Gui.ahk*, *ShiftFunctions_Manager.ahk* and the folder *InputHookManager*.
 3. Run *ShiftFunctions.ahk*.
 4. You will be asked to choose a configuration (.ini) file. If there is none, you can create it in the [configuration window](#configuration-window).
 
@@ -348,6 +366,7 @@ All necessary files, including example .ini files, are packed into the executabl
 | Branch   | AutoHotkey | Content |
 | :------- | :--------: | :------ |
 | *master* | 2.0+       | Released version. Recommended for users. |
+| *inputhook-manager* | 2.0+  | Version 2.2.0, being tested: common keyboard with **Hotstrings**. |
 | *ahk-v2* | 2.0+       | Code for AutoHotkey v2: new functions are prepared and tested here, then moved to *master*. |
 | *v.1.1.x* | 1.1.34+   | Code for AutoHotkey 1.1, starting from version 1.3.19. No new functions, only corrections if they are necessary. |
 
@@ -374,6 +393,7 @@ The following options are available:
 - *status* and *function Shift Capital*, *Shift Diacritics*, *Shift CapsLock*: left click toggles them (ENABLED ↔ DISABLED). Status is related to the entire application.
 - *Input (MinSendLevel) value*, *Output (SendLevel) value*: cooperation with other AutoHotkey scripts. Input has to be higher than output.
 - *loaded .ini file*: name of the file in use; left click to choose another one.
+- *Use InputHookManager*: the keyboard is read by a [helper program](#common-keyboard-with-hotstrings-inputhookmanager), common with **Hotstrings**.
 - *Configuration…*: opens the [configuration window](#configuration-window).
 - *Hotstrings*: list of [hotstrings](#hotstrings).
 - *Save configuration to current .ini file*: saves which functions are enabled now.
@@ -433,6 +453,7 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 * You can also specify configuration file (.ini) as command line parameter.
 * It is strongly recommended to run this application on operating system startup.
 * For authors of other scripts: if your script replaces the last typed character, tell **ShiftFunctions** what is on the screen now. Then tapped Shift changes the correct letter into a diacritic, e.g. `s` replaced by `S` gives `Ś`. Post the message registered as *ShiftFunctions_LastCharacter* (`RegisterWindowMessage`) to the main window of **ShiftFunctions**: *wParam* = code of the new character, *lParam* = code of the last typed character or 0. [Hotstrings](https://github.com/mslonik/Hotstrings) uses it together with *InputHookManager*.
+* The folder *InputHookManager* is a copy of the [repository](https://github.com/mslonik/InputHookManager) with the same name, license MIT.
 
 ## Tests
 - *SH_UnitTests.ahk*: automatic unit tests. Double click it to run all of them; no key is really pressed. They should be run after each change of *ShiftFunctions.ahk*.
@@ -457,6 +478,7 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 | 2.0.1   | 2026-12-26 | Simplified code. Fixed size of diacritic letter entered after tapped Shift when CapsLock is on. |
 | 2.1.0   | 2026-12-26 | Added configuration window: creating and changing of .ini files. |
 | 2.1.1   | 2026-12-29 | Fixed fast typing: Shift tapped before the previous key was released was ignored, e.g. `ś` instead of `Ś` at the beginning of a word. A capital letter sent by another script does not press Shift any more. Other scripts can tell which character is the last one (message *ShiftFunctions_LastCharacter*). |
+| 2.2.0   | in tests   | Tray menu → *Use InputHookManager*: one helper program reads the keyboard for **ShiftFunctions** and **Hotstrings**. Off by default. |
 
 <br /><br />
 

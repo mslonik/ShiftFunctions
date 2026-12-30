@@ -33,6 +33,15 @@ class T_Spy	;records output of ShiftFunctions.ahk
 		this.HookDuringBox .= (IsObject(v_InputH) and v_InputH.InProgress) ? 1 : 0
 		return this.Answer
 	}
+	Changes		:= ""		;InputHookManager: orders to change the text, "back|text|keys"
+	ChangeResult	:= 1
+	Catch		:= false		;InputHookManager: the next character is held back
+	Restarted		:= ""
+	OnChange(Back, Text, Keys)
+	{
+		this.Changes .= Back . "|" . Text . "|" . Keys . " "
+		return this.ChangeResult
+	}
 	OnExit(Code)
 	{
 		this.Exits.Push(Code)
@@ -158,6 +167,30 @@ T_Down(Key)
 T_Up(Key)
 {
 	F_OKU("", GetKeyVK(Key), GetKeySC(Key))
+}
+
+T_MDown(Key)	;the same keys as they come from InputHookManager
+{
+	F_ManagerKeyDown(GetKeyVK(Key), GetKeySC(Key), 1)
+}
+
+T_MUp(Key)
+{
+	F_ManagerKeyUp(GetKeyVK(Key), GetKeySC(Key))
+}
+
+T_MTap(Key)
+{
+	T_MDown(Key), T_MUp(Key)
+}
+
+T_MType(Key, Char := "", IsHeld := false)	;if the character is held back, InputHookManager reports only the character
+{
+	if (!IsHeld)
+		T_MDown(Key)
+	F_ManagerChar(Char = "" ? Key : Char, false)
+	if (!IsHeld)
+		T_MUp(Key)
 }
 
 T_Tap(Key)	;key which does not produce a character

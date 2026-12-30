@@ -21,7 +21,7 @@ SetWorkingDir(A_ScriptDir)		; Ensures a consistent starting directory.
 ;Testing: Alt+Tab, , asdf Shift+Home, Ąsi
 
 ; - - - - - - - - - - - - - - - - Executable section, beginning - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AppVersion			:= "2.1.1"
+AppVersion			:= "2.2.0"
 ;@Ahk2Exe-Let 				U_AppVersion=%A_PriorLine~U)^(.+"){1}(.+)".*$~$2% ; Keep these lines together
 ;Overrides the custom EXE icon used for compilation
 ;@Ahk2Exe-SetCopyright 		GNU GPL 3.x
@@ -30,6 +30,7 @@ AppVersion			:= "2.1.1"
 ;@Ahk2Exe-SetCompanyName  	http://mslonik.pl
 ;@Ahk2Exe-SetFileVersion 	%U_AppVersion%
 ;@Ahk2Exe-SetVersion 		%U_AppVersion%
+;@Ahk2Exe-AddResource InputHookManager\InputHookManager.ahk, INPUTHOOKMANAGER.AHK
 ;@Ahk2Exe-SetMainIcon		imageres_122.ico 		;c:\Windows\System32\imageres.dll 
 
 if (!FileExist("LICENSE"))	;do not overwrite if already exists
@@ -38,6 +39,14 @@ if (!FileExist("ShiftFunctions.ahk"))	;do not overwrite if already exists
 	FileInstall("ShiftFunctions.ahk", "ShiftFunctions.ahk")
 if (!FileExist("ShiftFunctions_Gui.ahk"))	;do not overwrite if already exists
 	FileInstall("ShiftFunctions_Gui.ahk", "ShiftFunctions_Gui.ahk")
+if (!FileExist("ShiftFunctions_Manager.ahk"))	;do not overwrite if already exists
+	FileInstall("ShiftFunctions_Manager.ahk", "ShiftFunctions_Manager.ahk")
+if (!DirExist("InputHookManager"))
+	DirCreate("InputHookManager")
+if (!FileExist("InputHookManager\InputHookManager.ahk"))	;do not overwrite if already exists
+	FileInstall("InputHookManager\InputHookManager.ahk", "InputHookManager\InputHookManager.ahk")
+if (!FileExist("InputHookManager\InputHookClient.ahk"))	;do not overwrite if already exists
+	FileInstall("InputHookManager\InputHookClient.ahk", "InputHookManager\InputHookClient.ahk")
 if (!FileExist("README.md"))	;do not overwrite if already exists
 	FileInstall("README.md", "README.md")
 ; - - - - - - - - - - - - - - - - Executable section, end - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -121,6 +130,7 @@ F_Hotstring(ThisHotkey)	;one function for all hotstrings, so SH_UnitTests.ahk ca
 ; - - - - - - - - - - - - - - GLOBAL HOTKEYS: END- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 #Include %A_ScriptDir%\ShiftFunctions_Gui.ahk	;configuration window
+#Include %A_ScriptDir%\ShiftFunctions_Manager.ahk	;connection with InputHookManager
 
 ; - - - - - - - - - - - - - - DEFINITIONS OF FUNCTIONS: BEGINNING- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_SetDefaults()	;default values of all global variables; called also by SH_UnitTests.ahk before each test
@@ -169,6 +179,7 @@ F_SetDefaults()	;default values of all global variables; called also by SH_UnitT
 ,	f_ShiftTimeout		:= false	;global flag: timer is running
 ,	v_SleepValue		:= 0		;global value for sleep in F_OCD
 ,	c_TimeDS			:= 100	;global time to elapse before double shift in miliseconds
+,	f_UseManager		:= false	;global flag: the keyboard is read by InputHookManager, see ShiftFunctions_Manager.ahk
 ,	f_IfCapsLock		:= F_IsCapsLockOn()	;global toggle state of CapsLock 
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
@@ -178,6 +189,7 @@ F_Startup()
 
 	F_InputArguments()		;choose configuration (.ini) file
 	F_ReadIni()			;read configuration (.ini) file
+	f_UseManager := IniRead(v_ConfigIni, "Global", "UseInputHookManager", 0) = "1"	;read only here, because a change requires restart
 	F_ApplySwitches()		;command line switches are more important than .ini file
 	F_InitiateInputHook()	;InputHook and Tray menu are the last ones, because they depend on configuration
 	F_MenuTray()			;initialize Tray menu
@@ -311,8 +323,7 @@ F_SetCapsLock(State)
 F_CheckDuplicates()	;Checks if second instance of script or executable isn't running
 {
 	global	;assume-global mode of operation
-	local	PID			:= ProcessExist("ShiftFunctions.exe")
-		,	IfExistSF_exe 	:= (PID != 0) and (PID != ProcessExist())	;ProcessExist() = this script
+	local	IfExistSF_exe 	:= F_IsExeRunning("ShiftFunctions.exe")
 		,	IfExistSF_ahk 	:= F_IsScriptRunning("ShiftFunctions.ahk")	;name of the process is AutoHotkey*.exe, so it cannot be found by ProcessExist
 		,	ScriptNoExt	:= SubStr(A_ScriptName, 1, -4)
 
@@ -320,6 +331,18 @@ F_CheckDuplicates()	;Checks if second instance of script or executable isn't run
 		F_MsgBox(c_MB_I_Exclamation, A_ScriptName
 			, "Second running instance of " . A_Space . ScriptNoExt . " detected:" . "`n"
 			. (IfExistSF_exe ? ScriptNoExt . ".exe" : ScriptNoExt . ".ahk"))
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+F_IsExeRunning(ExeName)	;checks if another process of the executable is running. InputHookManager which was started from the same file does not count
+{
+	Previous	:= DetectHiddenWindows(true)	;main window of a script is hidden
+	Found	:= false
+	for Window in WinGetList("ahk_class AutoHotkey ahk_exe" . A_Space . ExeName)
+		try	;window could be closed in the meantime
+			if (WinGetPID(Window) != ProcessExist()) and (!InStr(WinGetTitle(Window), "InputHookManager"))
+				Found := true
+	DetectHiddenWindows(Previous)
+	return Found
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_IsScriptRunning(ScriptName)	;checks if not compiled script is running as another process
@@ -460,7 +483,8 @@ F_Status()
 		. "`n`n"
 		. "function Shift Capital:" . A_Tab . 		(f_Capital ? "ENABLED" : "DISABLED") 		. "`n"
 		. "function Shift Diacritics:" . A_Tab . 	(f_Diacritics ? "ENABLED" : "DISABLED") 	. "`n"
-		. "function Shift CapsLock:" . A_Tab . 		(f_CapsLock ? "ENABLED" : "DISABLED"))
+		. "function Shift CapsLock:" . A_Tab . 		(f_CapsLock ? "ENABLED" : "DISABLED")		. "`n`n"
+		. "The keyboard is read by" . A_Space . 	(f_UseManager ? "InputHookManager" : "this application") . ".")
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_Toggle(*)
@@ -504,6 +528,7 @@ F_MenuTray()
 	A_TrayMenu.Add("Configuration…", 	F_GuiOpenCurrent)
 	A_TrayMenu.Add("Hotstrings", 		F_Help)
 	A_TrayMenu.Add("Save configuration to current .ini file", F_Save)
+	A_TrayMenu.Add("Use InputHookManager",	F_ToggleManager)
 	A_TrayMenu.Add("About…", 		F_About)
 	A_TrayMenu.Add()
 	A_TrayMenu.AddStandard()
@@ -523,6 +548,8 @@ F_MenuRefresh()	;show current state of variables in Tray menu. Menu items are fo
 	A_TrayMenu.Rename("4&",	"function Shift Diacritics:" . A_Tab . 		(f_Diacritics ? "ENABLED" : "DISABLED"))
 	A_TrayMenu.Rename("5&",	"function Shift CapsLock:" . A_Tab . 		(f_CapsLock ? "ENABLED" : "DISABLED"))
 	A_TrayMenu.Rename("10&",	"loaded .ini file" . A_Tab . FileName)
+	if (f_UseManager)
+		A_TrayMenu.Check("Use InputHookManager")
 	F_CheckLevel(o_MenuSendLevel, c_OutputSL)
 	F_CheckLevel(o_MenuMinSendLevel, c_InputSL)
 }
@@ -541,6 +568,8 @@ F_SetSendLevel(ItemName, *)
 	global	;assume-global mode of operation
 
 	c_OutputSL := Integer(ItemName)
+	if (f_UseManager)
+		v_InputH.Client.WatchKeys(c_OutputSL)
 	F_MenuRefresh()
 	try IniWrite(c_OutputSL, v_ConfigIni, "Global", "SendLevel")
 
@@ -633,6 +662,15 @@ F_InitiateInputHook()	;why InputHook: to process triggerstring tips.
 {
 	global	;assume-global mode of operation
 
+	if (f_UseManager)
+	{
+		v_InputH := T_ManagerInput(c_InputSL, c_OutputSL)
+		if (f_ShiftFunctions)
+			v_InputH.Start()
+		OnExit((*) => (v_InputH.Client.Close(), 0))
+		v_InputH.Client.Connect(3000)
+		return
+	}
 	; OutputDebug, % "c_InputSL:" . c_InputSL . "`n"
 	v_InputH 				:= InputHook("L0 E")	;I3 to not feed back this script; V to show pressed keys; L0 as only last char is analysed
 ,	v_InputH.MinSendLevel 	:= c_InputSL
@@ -769,6 +807,11 @@ F_SetLastCharacter(NewChar, OldChar, *)	;message of another script, e.g. Hotstri
 {
 	global	;assume-global mode of operation
 
+	if (f_UseManager)	;the next key comes after this message
+	{
+		v_Char := Chr(NewChar)
+		return
+	}
 	if (OldChar != 0) and !(v_Char == Chr(OldChar))	;the next character was typed in the meantime
 		return
 	v_Char := Chr(NewChar)
@@ -833,12 +876,14 @@ F_OKU(ih, VK, SC)	;On Key Up
 	if (WhatWasUp = "LShift")
 	{
 		f_LShift := false
-		F_SendText("{Blind}{LShift Up}")	;additional safety feature to prevent "auto-capitalization" 
+		if (!f_UseManager)
+			F_SendText("{Blind}{LShift Up}")	;additional safety feature to prevent "auto-capitalization" 
 	}	
 	if (WhatWasUp = "RShift")
 	{
 		f_RShift := false
-		F_SendText("{Blind}{RShift Up}") ;additional safety feature to prevent "auto-capitalization" 
+		if (!f_UseManager)
+			F_SendText("{Blind}{RShift Up}") ;additional safety feature to prevent "auto-capitalization" 
 	}	
 
 	if (IsShiftUp)
@@ -905,7 +950,10 @@ F_SendDiacritic()
 	for index, value in a_BaseKey
 		if (value == v_Char)	;Case sensitive comparison
 		{
-			F_SendText("{BS}" . a_Diacritic[index])
+			if (f_UseManager)
+				F_ChangeText(1, F_GuiDecode(a_Diacritic[index]))
+			else
+				F_SendText("{BS}" . a_Diacritic[index])
 			; F_DiacriticOutput(a_Diacritic[index])
 			f_SPA 	:= false	;Shift Pressed Alone
 		,	v_Char 	:= ""

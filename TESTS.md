@@ -33,6 +33,10 @@ Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* and *SH_Un
 | 25 | Tap Shift 3 times (CapsLock on); type `a`, tap Shift; type Space, tap Shift, type `a`, tap Shift; tap Shift 3 times | `Ą ą` | | |
 | 26 | Type quickly: press Space, tap Shift, and only then release Space; type `s`, tap Shift | ` Ś` | | |
 | 27 | Everyday work for one day, together with Hotstrings application | No problems | | |
+| 28 | Tray menu: *Use InputHookManager*, OK | Application is restarted with the same .ini file, the position is ticked | | |
+| 29 | Repeat tests 1 to 27 | The same results | | |
+| 30 | Close the additional *AutoHotkey* process in the Task Manager, type; after 2 s type `a`, tap Shift | Typing works all the time, `ą` | | |
+| 31 | Tray menu: *Use InputHookManager* again | Application is restarted, the position is not ticked, everything works | | |
 
 ## Configuration window
 
