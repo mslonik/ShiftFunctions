@@ -366,7 +366,6 @@ All necessary files, including example .ini files, are packed into the executabl
 | Branch   | AutoHotkey | Content |
 | :------- | :--------: | :------ |
 | *master* | 2.0+       | Released version. Recommended for users. |
-| *inputhook-manager* | 2.0+  | Version 2.2.0, being tested: common keyboard with **Hotstrings**. |
 | *ahk-v2* | 2.0+       | Code for AutoHotkey v2: new functions are prepared and tested here, then moved to *master*. |
 | *v.1.1.x* | 1.1.34+   | Code for AutoHotkey 1.1, starting from version 1.3.19. No new functions, only corrections if they are necessary. |
 
@@ -478,7 +477,7 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 | 2.0.1   | 2026-12-26 | Simplified code. Fixed size of diacritic letter entered after tapped Shift when CapsLock is on. |
 | 2.1.0   | 2026-12-26 | Added configuration window: creating and changing of .ini files. |
 | 2.1.1   | 2026-12-29 | Fixed fast typing: Shift tapped before the previous key was released was ignored, e.g. `ś` instead of `Ś` at the beginning of a word. A capital letter sent by another script does not press Shift any more. Other scripts can tell which character is the last one (message *ShiftFunctions_LastCharacter*). |
-| 2.2.0   | in tests   | Tray menu → *Use InputHookManager*: one helper program reads the keyboard for **ShiftFunctions** and **Hotstrings**. Off by default. |
+| 2.2.0   | 2026-12-30 | Tray menu → *Use InputHookManager*: one helper program reads the keyboard for **ShiftFunctions** and **Hotstrings**. Off by default. |
 
 <br /><br />
 
