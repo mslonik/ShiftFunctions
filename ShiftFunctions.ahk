@@ -727,7 +727,15 @@ F_OKD(ih, VK, SC)	;On Key Down. This function is run as the first one. If charac
 	global		;assume-global mode of operation
 	Critical("On")	;This function starts as the first one (prior to "On Character Down"), but unfortunately can be interrupted by it. To prevent it Critical command is applied.
 
+	local	Previous := v_WhatWasDown
+
 	v_WhatWasDown 	:= GetKeyName(Format("vk{:x}sc{:x}", VK, SC)) 
+	if ((v_WhatWasDown = "LShift" and f_LShift) or (v_WhatWasDown = "RShift" and f_RShift)) and (Previous != v_WhatWasDown)	;This Shift is still held and another key was pressed in the meantime: AutoHotkey presses Shift again after it has written a text. It is not a tap
+	{
+		v_WhatWasDown := Previous
+		Critical("Off")
+		return
+	}
 	; OutputDebug, % A_ThisFunc . A_Space . "v_WhatWasDown:" . v_WhatWasDown . A_Space . "B" . "`n"
 	
 	if (f_WinPressed) and (A_PriorKey = "l")	;This condition is valid only after unlocking of Windows (# + L to lock). There is phenomena that after unlocking F_OCD is inactive untill mouse is clicked or Windows key is pressed. Don't know why it is so, but this conditions solves the issue.

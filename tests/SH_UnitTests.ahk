@@ -1283,6 +1283,26 @@ Test_Manager_LastCharacterFromHotstrings()	;automatic capital letter
 	o_TestSpy.Changes := "", T_MTap("LShift"), F_SetLastCharacter(Ord("a"), 0), T_Eq(o_TestSpy.Changes, "", "nothing is changed without a key")
 }
 
+Test_ShiftStillHeldAfterHotstring()	;e.g. "->" or a menu in Hotstrings: when a text was written, AutoHotkey presses Shift again, because the user still holds it. It is not a tap
+{
+	global
+	T_Polish()
+	T_Down("LShift"), T_Type(".", ">"), F_SetLastCharacter(Ord("l"), Ord(">")), T_Down("LShift"), T_Up("LShift")
+	T_Eq(InStr(o_TestSpy.Sent, "{U+0142}"), 0, "own InputHook: " o_TestSpy.Sent)
+	T_Tap("LShift"), T_Eq(InStr(o_TestSpy.Sent, "{U+0142}") > 0, 1, "own InputHook, real tap: " o_TestSpy.Sent)
+	T_UseManager()
+	T_MDown("LShift"), T_MType(".", ">"), F_SetLastCharacter(Ord("l"), Ord(">")), T_MDown("LShift"), T_MUp("LShift"), T_Eq(o_TestSpy.Changes, "", "hotstring"), T_Eq(o_TestSpy.Catch, 0, "the next letter is not a capital")
+	T_MTap("LShift"), T_Eq(o_TestSpy.Changes, "1|ł| ", "real tap")
+	o_TestSpy.Changes := "", T_MDown("RShift"), T_MType(".", ">"), F_ManagerKeyDown(0, 0, 0), F_SetLastCharacter(Ord("l"), 0), F_ManagerKeyUp(0, 0), T_MDown("RShift"), T_MUp("RShift"), T_Eq(o_TestSpy.Changes, "", "menu")
+}
+
+Test_ShiftRepeatedByKeyboard()	;tapped slowly
+{
+	global
+	T_UseManager()
+	T_MType("a"), T_MDown("LShift"), T_MDown("LShift"), T_MDown("LShift"), T_MUp("LShift"), T_Eq(o_TestSpy.Changes, "1|ą| ", "one tap")
+}
+
 Test_Manager_Switch()	;Tray menu
 {
 	global
