@@ -337,7 +337,7 @@ You do not have to install anything: the helper program is in the folder *InputH
 
 ## Installation
 1. Install [AutoHotkey](https://www.autohotkey.com/) version 2.0 or later.
-2. Download this repository: button *Code* → *Download ZIP*, or `git clone`. Keep all files together: *ShiftFunctions.ahk* needs *ShiftFunctions_Gui.ahk*, *ShiftFunctions_Manager.ahk*, *ConvertToExe.ahk* and the folders *InputHookManager* and *configuration*.
+2. Download this repository: button *Code* → *Download ZIP*, or `git clone`. Keep all files together: *ShiftFunctions.ahk* needs *ShiftFunctions_Gui.ahk*, *ShiftFunctions_Manager.ahk*, *ShiftFunctions_Excluded.ahk*, *ExcludedPrograms.ahk*, *ConvertToExe.ahk* and the folders *InputHookManager* and *configuration*.
 3. Run *ShiftFunctions.ahk*.
 4. You will be asked to choose a configuration (.ini) file from the folder *configuration*, e.g. *Polish.ini*. If there is none, you can create it in the [configuration window](#configuration-window).
 
@@ -395,11 +395,13 @@ The following options are available:
 - *Input (MinSendLevel) value*, *Output (SendLevel) value*: cooperation with other AutoHotkey scripts. Input has to be higher than output.
 - *loaded .ini file*: name of the file in use; left click to choose another one.
 - *Use InputHookManager*: the keyboard is read by a [helper program](#common-keyboard-with-hotstrings-inputhookmanager), common with **Hotstrings**.
+- *Excluded programs…*: programs in which everything is paused, see [Excluded programs](#excluded-programs).
 - *Convert to executable (.exe)*: makes *ShiftFunctions.exe*, see [Executable file](#executable-file).
 - *Configuration…*: opens the [configuration window](#configuration-window).
 - *Hotstrings*: list of [hotstrings](#hotstrings).
 - *Save configuration to current .ini file*: saves which functions are enabled now.
-- The remaining options are standard ones of AutoHotkey. Some of them are not displayed by the executable file.
+- *Reload*: starts the application again.
+- The remaining options are standard ones of AutoHotkey, the last one is *Exit*. Some of them are not displayed by the executable file.
 
 ### Configuration window
 Choose *Configuration…* from the tray menu or enter the hotstring *sfconfig/*. The window creates and changes configuration (.ini) files, so it is not necessary to edit them in a text editor. If there is no .ini file when the application is started, you are asked whether to open this window. If you answer *No*, **ShiftFunctions.exe** unpacks its example .ini files to the folder *configuration* and you can choose one of them. Existing .ini files are never deleted or replaced on start, and examples are not added to them.
@@ -426,6 +428,20 @@ Everything can be done with keyboard only or with keyboard and mouse:
 - It is also possible to enter the Unicode code of a character, e.g. *U+0105* for ą.
 
 Nothing is changed until *Save* is pressed. Then the new configuration is used at once. Comments and other parameters stay in the file and its previous version is saved with extension *.bak*. Shift functions are paused when this window is active.
+
+### Excluded programs
+Sometimes tapped Shift should do nothing, e.g. in games, where Shift means running. Choose *Excluded programs…* from the tray menu:
+
+![Excluded programs](attachments/ExcludedPrograms.png)
+
+1. *Add…*: choose the program from the list of running ones, or type the name of its file, e.g. *game.exe*. *OK*.
+2. *Apply* saves the list and uses it at once. *Close* asks if there are changes which were not applied, *Cancel* closes the window without saving.
+
+- As long as such a program is active, all three Shift functions are paused, and [hotstrings](#hotstrings) of **ShiftFunctions**, e.g. *sfhelp/*, stay on the screen as an ordinary text. Everything works again as soon as you go to another window. Place the mouse pointer over the icon next to the clock to see *paused in …*.
+- *Title of the window contains* is optional. Use it for web pages, because all of them belong to the same program: *chrome.exe* and *My Bank*.
+- A rule without a tick is kept, but not used. Without any rule nothing is checked.
+- The list is saved in the configuration (.ini) file which is in use, section *ExcludedPrograms*. So another .ini file may have another list.
+- [Hotstrings](https://github.com/mslonik/Hotstrings) has its own list of excluded programs, with the same window.
 
 ### Command line
 - -scdisable to disable function **Shift Capital**;
@@ -455,12 +471,12 @@ List of available hotstrings (like shortcuts, but without keyboard modifiers) le
 * You can also specify configuration file (.ini) as command line parameter.
 * It is strongly recommended to run this application on operating system startup.
 * For authors of other scripts: if your script replaces the last typed character, tell **ShiftFunctions** what is on the screen now. Then tapped Shift changes the correct letter into a diacritic, e.g. `s` replaced by `S` gives `Ś`. Post the message registered as *ShiftFunctions_LastCharacter* (`RegisterWindowMessage`) to the main window of **ShiftFunctions**: *wParam* = code of the new character, *lParam* = code of the last typed character or 0. [Hotstrings](https://github.com/mslonik/Hotstrings) uses it together with *InputHookManager*.
-* The folder *InputHookManager* is a copy of the [repository](https://github.com/mslonik/InputHookManager) with the same name, license MIT.
+* The folder *InputHookManager* is a copy of the [repository](https://github.com/mslonik/InputHookManager) with the same name, license MIT. *ConvertToExe.ahk* and *ExcludedPrograms.ahk* are copies from [Hotstrings](https://github.com/mslonik/Hotstrings) (folder *v2\lib*), license MIT.
 
 ## Tests
 All tests are in the folder *tests*:
 - *SH_UnitTests.ahk*: automatic unit tests. Double click it to run all of them; no key is really pressed. They should be run after each change of *ShiftFunctions.ahk*.
-- *SH_UnitTests_Gui.ahk*: the same for the configuration window. Common part of both files is in *SH_UnitTests_Common.ahk*.
+- *SH_UnitTests_Gui.ahk*: the same for the configuration window. *SH_UnitTests_Excluded.ahk*: excluded programs and the tray menu. Common part of these files is in *SH_UnitTests_Common.ahk*.
 - *TESTS.md*: list of tests to be done manually, with real keyboard.
 
 ## Future
@@ -484,7 +500,7 @@ All tests are in the folder *tests*:
 | 2.2.0   | 2026-12-30 | Tray menu → *Use InputHookManager*: one helper program reads the keyboard for **ShiftFunctions** and **Hotstrings**. Off by default. |
 | 2.2.1   | 2026-12-30 | Configuration files moved to the folder *configuration*, tests to the folder *tests*. Files next to the application, and shortcuts with a name like *Polish.ini*, work as before. |
 | 2.2.2   | 2027-01-01 | *InputHookManager* 1.2.0: *Tab* and *Enter* wait until **Hotstrings** has checked if they end a triggerstring. Fixed: if Shift was still held after a hotstring, e.g. one which ends with `>`, its last letter became a diacritic. |
-| 2.3.0   | 2027-01-01 | Tray menu → *Convert to executable (.exe)*. *InputHookManager* 1.3.0: also **KeyboardAndMouseStats** can use it. |
+| 2.3.0   | 2027-01-01 | Tray menu → *Excluded programs…*: everything is paused in chosen programs. Tray menu → *Convert to executable (.exe)*. *Exit* is the last position of the tray menu. *InputHookManager* 1.3.0: also **KeyboardAndMouseStats** can use it. |
 
 <br /><br />
 

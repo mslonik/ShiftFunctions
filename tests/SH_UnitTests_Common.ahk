@@ -13,6 +13,7 @@ class T_Spy	;records output of ShiftFunctions.ahk
 	Messages		:= []
 	HookDuringBox	:= ""		;state of InputHook for each message
 	Exits		:= []
+	Suspended		:= false		;hotstrings and hotkeys are switched off, because an excluded program is active
 	Answer		:= "Yes"		;answer to Yes / No questions
 	FileToSelect	:= ""		;result of file selection window, empty = cancelled
 	CapsLock		:= false
@@ -138,6 +139,9 @@ T_TearDown()
 		o_GuiPick.Destroy()
 	if (IsObject(o_Gui))
 		o_Gui.Destroy()
+	if (IsObject(o_ExWindow))
+		F_GuiExcludedClose()
+	SetTimer(F_CheckTitle, 0)
 	SetTimer(F_ShiftTimerElapsed, 0)
 	SetWorkingDir(A_ScriptDir)
 	try DirDelete(T_Dir . "\configuration", true)

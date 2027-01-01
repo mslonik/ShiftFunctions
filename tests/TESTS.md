@@ -2,7 +2,7 @@
 
 *SH_UnitTests.ahk* checks the logic, but it does not press real keys. This list covers the rest: real keyboard, the InputHook and other applications.
 
-Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* and *SH_UnitTests_Gui.ahk* (all tests have to pass), then run *ShiftFunctions.ahk* from the main folder with *Polish.ini* and open Notepad. "Tap" means: press and release alone.
+Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk*, *SH_UnitTests_Gui.ahk* and *SH_UnitTests_Excluded.ahk* (all tests have to pass), then run *ShiftFunctions.ahk* from the main folder with *Polish.ini* and open Notepad. "Tap" means: press and release alone.
 
 | No. | Action | Expected | v1.1 | v2 |
 | --: | :----- | :------- | :--: | :-: |
@@ -38,6 +38,9 @@ Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* and *SH_Un
 | 30 | Close the additional *AutoHotkey* process in the Task Manager, type; after 2 s type `a`, tap Shift | Typing works all the time, `ą` | | |
 | 31 | Tray menu: *Use InputHookManager* again | Application is restarted, the position is not ticked, everything works | | |
 | 32 | Tray menu: *Convert to executable (.exe)*, Yes; copy *ShiftFunctions.exe* to an empty folder and run it | *ShiftFunctions.exe* with the same icon is next to the script; it works alone | | |
+| 33 | Tray menu: *Excluded programs…*, *Add…*, *notepad.exe*, *OK*, *Apply*; type `a`, tap Shift in Notepad, then in another program | Nothing happens in Notepad, `sfhelp/` stays there as a text, the tip of the icon says *paused in notepad.exe*; `ą` in the other program | | |
+| 34 | The same window: clear the tick, *Apply*; then *Delete*, *Close*, answer *Yes* | Everything works in Notepad again | | |
+| 35 | Tray menu: look at the last position | *Exit* | | |
 
 ## Configuration window
 

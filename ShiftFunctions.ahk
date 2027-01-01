@@ -41,6 +41,10 @@ if (!FileExist("ShiftFunctions_Gui.ahk"))	;do not overwrite if already exists
 	FileInstall("ShiftFunctions_Gui.ahk", "ShiftFunctions_Gui.ahk")
 if (!FileExist("ShiftFunctions_Manager.ahk"))	;do not overwrite if already exists
 	FileInstall("ShiftFunctions_Manager.ahk", "ShiftFunctions_Manager.ahk")
+if (!FileExist("ShiftFunctions_Excluded.ahk"))	;do not overwrite if already exists
+	FileInstall("ShiftFunctions_Excluded.ahk", "ShiftFunctions_Excluded.ahk")
+if (!FileExist("ExcludedPrograms.ahk"))	;do not overwrite if already exists
+	FileInstall("ExcludedPrograms.ahk", "ExcludedPrograms.ahk")
 if (!FileExist("ConvertToExe.ahk"))	;do not overwrite if already exists
 	FileInstall("ConvertToExe.ahk", "ConvertToExe.ahk")
 if (!DirExist("InputHookManager"))
@@ -133,6 +137,7 @@ F_Hotstring(ThisHotkey)	;one function for all hotstrings, so SH_UnitTests.ahk ca
 
 #Include ShiftFunctions_Gui.ahk	;configuration window
 #Include ShiftFunctions_Manager.ahk	;connection with InputHookManager
+#Include ShiftFunctions_Excluded.ahk	;programs in which everything is paused; it includes ExcludedPrograms.ahk
 #Include ConvertToExe.ahk	;Tray menu, Convert to executable (.exe)
 
 ; - - - - - - - - - - - - - - DEFINITIONS OF FUNCTIONS: BEGINNING- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -167,7 +172,10 @@ F_SetDefaults()	;default values of all global variables; called also by SH_UnitT
 ,	o_GuiPickC		:= ""
 ,	v_GuiPickField		:= ""	;"Dia" or "DiaS"
 ,	f_GuiPaused		:= false	;global flag, set when Shift functions are paused by active configuration window
-,	v_OpenWindows		:= 0		;global variable, how many windows of this script (MsgBox, file selection) wait for user
+,	v_OpenWindows		:= 0		;global variable, how many windows of this script (MsgBox, file selection) wait for user; an active excluded program counts, too
+,	o_Excluded		:= T_ExcludedPrograms()	;global object, rules for excluded programs, see ShiftFunctions_Excluded.ahk
+,	o_ExWindow		:= ""	;global object, window "Excluded programs"
+,	f_ProgramPaused	:= false	;global flag, set when an excluded program is active
 ,	o_MenuSendLevel	:= ""	;global object, submenu of Tray menu
 ,	o_MenuMinSendLevel	:= ""	;global object, submenu of Tray menu
 ,	v_ConfigIni		:= ""	;global variable, stores filename of current Config.ini, e.g. Polish.ini.
@@ -196,6 +204,7 @@ F_Startup()
 	F_ApplySwitches()		;command line switches are more important than .ini file
 	F_InitiateInputHook()	;InputHook and Tray menu are the last ones, because they depend on configuration
 	F_MenuTray()			;initialize Tray menu
+	F_StartExcluded()		;programs in which everything is paused
 	OnMessage(DllCall("RegisterWindowMessage", "Str", "ShiftFunctions_LastCharacter", "UInt"), F_SetLastCharacter)	;for other scripts, see ReadMe
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
@@ -521,7 +530,7 @@ F_MenuTray()
 		o_MenuSendLevel.Add(String(A_Index - 1), F_SetSendLevel)
 	}
 
-	A_TrayMenu.Delete()			;standard items are added again below, after own items
+	A_TrayMenu.Delete()			;standard items are added again below, after own items; the last one of them is Exit
 	A_TrayMenu.Add("status", 		F_Toggle)			;texts of items no. 1, 3, 4, 5 and 10 are set by F_MenuRefresh
 	A_TrayMenu.Default := "status"
 	A_TrayMenu.Add()
@@ -537,13 +546,14 @@ F_MenuTray()
 	A_TrayMenu.Add("Hotstrings", 		F_Help)
 	A_TrayMenu.Add("Save configuration to current .ini file", F_Save)
 	A_TrayMenu.Add("Use InputHookManager",	F_ToggleManager)
+	A_TrayMenu.Add("Excluded programs…",	F_GuiExcluded)
 	A_TrayMenu.Add("Convert to executable (.exe)", F_ConvertToExe)
 	if (A_IsCompiled)
 		A_TrayMenu.Disable("Convert to executable (.exe)")
 	A_TrayMenu.Add("About…", 		F_About)
+	A_TrayMenu.Add("Reload", 		F_Reload)
 	A_TrayMenu.Add()
 	A_TrayMenu.AddStandard()
-	A_TrayMenu.Add("Reload", 		F_Reload)
 	A_IconTip := A_ScriptName		;changes the tray icon's tooltip
 	F_MenuRefresh()
 }
@@ -655,6 +665,7 @@ F_LoadConfig(FileName)	;use another configuration file, when application is alre
 	v_InputH.MinSendLevel := c_InputSL
 	F_SetOverallStatus(f_ShiftFunctions)
 	F_MenuRefresh()
+	F_StartExcluded()
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_CountDiacritics(FileName)	;number of sections [Diacritic1], [Diacritic2]…
@@ -1149,6 +1160,7 @@ F_ReadIni()		;process Config.ini parameters
 		F_AddDiacritic("Diacritic" . A_Index, "BaseKey", "Diacritic")
 		F_AddDiacritic("Diacritic" . A_Index, "ShiftBaseKey", "ShiftDiacritic")
 	}
+	F_LoadExcluded()
 	F_FlagReset()
 	SplitPath(v_ConfigIni, &Temp)
 	F_TrayTip("is starting with" . A_Space . Temp)

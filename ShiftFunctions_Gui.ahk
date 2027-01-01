@@ -284,6 +284,11 @@ F_GuiOpen(File)	;"" = new file
 		F_GuiShow()
 		return
 	}
+	if (IsObject(o_ExWindow))	;both windows change the same file
+	{
+		F_MsgBox(c_MB_I_Exclamation, A_ScriptName, "Close the window Excluded programs first.")
+		return
+	}
 	F_GuiCreate()
 	if (!F_GuiLoad(File))
 		F_GuiLoad("")
