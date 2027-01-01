@@ -337,7 +337,7 @@ You do not have to install anything: the helper program is in the folder *InputH
 
 ## Installation
 1. Install [AutoHotkey](https://www.autohotkey.com/) version 2.0 or later.
-2. Download this repository: button *Code* → *Download ZIP*, or `git clone`. Keep all files together: *ShiftFunctions.ahk* needs *ShiftFunctions_Gui.ahk*, *ShiftFunctions_Manager.ahk* and the folders *InputHookManager* and *configuration*.
+2. Download this repository: button *Code* → *Download ZIP*, or `git clone`. Keep all files together: *ShiftFunctions.ahk* needs *ShiftFunctions_Gui.ahk*, *ShiftFunctions_Manager.ahk*, *ConvertToExe.ahk* and the folders *InputHookManager* and *configuration*.
 3. Run *ShiftFunctions.ahk*.
 4. You will be asked to choose a configuration (.ini) file from the folder *configuration*, e.g. *Polish.ini*. If there is none, you can create it in the [configuration window](#configuration-window).
 
@@ -356,14 +356,9 @@ The executable file (*ShiftFunctions.exe*) is not stored in this repository anym
 
 You do not need it if AutoHotkey is installed: just run *ShiftFunctions.ahk*. If you want to have it, e.g. for a computer without AutoHotkey, make it on your own:
 1. Install the compiler **Ahk2Exe**: run *AutoHotkey Dash* from the Start menu and choose *Compile*. If the compiler is missing, you are asked whether to download it.
-2. Prepare the icon: copy any icon file to the folder with the script and name it *imageres_122.ico*. Without an icon, remove the line starting with `;@Ahk2Exe-SetMainIcon` from *ShiftFunctions.ahk*.
-3. In the window of **Ahk2Exe** choose:
-   - *Source (script file)*: *ShiftFunctions.ahk*,
-   - *Destination (.exe file)*: *ShiftFunctions.exe*,
-   - *Base File (.bin, .exe)*: *AutoHotkey64.exe* from the folder *v2* (version 2.0 or later).
-4. Press *Convert*.
+2. Run *ShiftFunctions.ahk*, click its icon next to the clock with the right mouse button and choose *Convert to executable (.exe)*. After several seconds *ShiftFunctions.exe* (64-bit) is ready, next to the script.
 
-The same from the command line (*cmd*), in the folder with the script:
+The same from the command line (*cmd*), in the folder with the script. The file gets the default icon of AutoHotkey then:
 ```
 "C:\Program Files\AutoHotkey\Compiler\Ahk2Exe.exe" /in ShiftFunctions.ahk /out ShiftFunctions.exe /base "C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe"
 ```
@@ -400,6 +395,7 @@ The following options are available:
 - *Input (MinSendLevel) value*, *Output (SendLevel) value*: cooperation with other AutoHotkey scripts. Input has to be higher than output.
 - *loaded .ini file*: name of the file in use; left click to choose another one.
 - *Use InputHookManager*: the keyboard is read by a [helper program](#common-keyboard-with-hotstrings-inputhookmanager), common with **Hotstrings**.
+- *Convert to executable (.exe)*: makes *ShiftFunctions.exe*, see [Executable file](#executable-file).
 - *Configuration…*: opens the [configuration window](#configuration-window).
 - *Hotstrings*: list of [hotstrings](#hotstrings).
 - *Save configuration to current .ini file*: saves which functions are enabled now.
@@ -488,6 +484,7 @@ All tests are in the folder *tests*:
 | 2.2.0   | 2026-12-30 | Tray menu → *Use InputHookManager*: one helper program reads the keyboard for **ShiftFunctions** and **Hotstrings**. Off by default. |
 | 2.2.1   | 2026-12-30 | Configuration files moved to the folder *configuration*, tests to the folder *tests*. Files next to the application, and shortcuts with a name like *Polish.ini*, work as before. |
 | 2.2.2   | 2027-01-01 | *InputHookManager* 1.2.0: *Tab* and *Enter* wait until **Hotstrings** has checked if they end a triggerstring. Fixed: if Shift was still held after a hotstring, e.g. one which ends with `>`, its last letter became a diacritic. |
+| 2.3.0   | 2027-01-01 | Tray menu → *Convert to executable (.exe)*. *InputHookManager* 1.3.0: also **KeyboardAndMouseStats** can use it. |
 
 <br /><br />
 

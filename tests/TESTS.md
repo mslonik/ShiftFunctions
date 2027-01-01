@@ -37,6 +37,7 @@ Before start: exit any running ShiftFunctions, run *SH_UnitTests.ahk* and *SH_Un
 | 29 | Repeat tests 1 to 27 | The same results | | |
 | 30 | Close the additional *AutoHotkey* process in the Task Manager, type; after 2 s type `a`, tap Shift | Typing works all the time, `ą` | | |
 | 31 | Tray menu: *Use InputHookManager* again | Application is restarted, the position is not ticked, everything works | | |
+| 32 | Tray menu: *Convert to executable (.exe)*, Yes; copy *ShiftFunctions.exe* to an empty folder and run it | *ShiftFunctions.exe* with the same icon is next to the script; it works alone | | |
 
 ## Configuration window
 

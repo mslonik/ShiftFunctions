@@ -21,7 +21,7 @@ SetWorkingDir(A_ScriptDir)		; Ensures a consistent starting directory.
 ;Testing: Alt+Tab, , asdf Shift+Home, Ąsi
 
 ; - - - - - - - - - - - - - - - - Executable section, beginning - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-AppVersion			:= "2.2.2"
+AppVersion			:= "2.3.0"
 ;@Ahk2Exe-Let 				U_AppVersion=%A_PriorLine~U)^(.+"){1}(.+)".*$~$2% ; Keep these lines together
 ;Overrides the custom EXE icon used for compilation
 ;@Ahk2Exe-SetCopyright 		GNU GPL 3.x
@@ -31,7 +31,7 @@ AppVersion			:= "2.2.2"
 ;@Ahk2Exe-SetFileVersion 	%U_AppVersion%
 ;@Ahk2Exe-SetVersion 		%U_AppVersion%
 ;@Ahk2Exe-AddResource InputHookManager\InputHookManager.ahk, INPUTHOOKMANAGER.AHK
-;@Ahk2Exe-SetMainIcon		imageres_122.ico 		;c:\Windows\System32\imageres.dll 
+;the icon is taken from Windows by the position of the Tray menu "Convert to executable (.exe)", see F_ConvertToExe
 
 if (!FileExist("LICENSE"))	;do not overwrite if already exists
 	FileInstall("LICENSE", "LICENSE")
@@ -41,6 +41,8 @@ if (!FileExist("ShiftFunctions_Gui.ahk"))	;do not overwrite if already exists
 	FileInstall("ShiftFunctions_Gui.ahk", "ShiftFunctions_Gui.ahk")
 if (!FileExist("ShiftFunctions_Manager.ahk"))	;do not overwrite if already exists
 	FileInstall("ShiftFunctions_Manager.ahk", "ShiftFunctions_Manager.ahk")
+if (!FileExist("ConvertToExe.ahk"))	;do not overwrite if already exists
+	FileInstall("ConvertToExe.ahk", "ConvertToExe.ahk")
 if (!DirExist("InputHookManager"))
 	DirCreate("InputHookManager")
 if (!FileExist("InputHookManager\InputHookManager.ahk"))	;do not overwrite if already exists
@@ -131,6 +133,7 @@ F_Hotstring(ThisHotkey)	;one function for all hotstrings, so SH_UnitTests.ahk ca
 
 #Include ShiftFunctions_Gui.ahk	;configuration window
 #Include ShiftFunctions_Manager.ahk	;connection with InputHookManager
+#Include ConvertToExe.ahk	;Tray menu, Convert to executable (.exe)
 
 ; - - - - - - - - - - - - - - DEFINITIONS OF FUNCTIONS: BEGINNING- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 F_SetDefaults()	;default values of all global variables; called also by SH_UnitTests.ahk before each test
@@ -534,6 +537,9 @@ F_MenuTray()
 	A_TrayMenu.Add("Hotstrings", 		F_Help)
 	A_TrayMenu.Add("Save configuration to current .ini file", F_Save)
 	A_TrayMenu.Add("Use InputHookManager",	F_ToggleManager)
+	A_TrayMenu.Add("Convert to executable (.exe)", F_ConvertToExe)
+	if (A_IsCompiled)
+		A_TrayMenu.Disable("Convert to executable (.exe)")
 	A_TrayMenu.Add("About…", 		F_About)
 	A_TrayMenu.Add()
 	A_TrayMenu.AddStandard()
@@ -557,6 +563,20 @@ F_MenuRefresh()	;show current state of variables in Tray menu. Menu items are fo
 		A_TrayMenu.Check("Use InputHookManager")
 	F_CheckLevel(o_MenuSendLevel, c_OutputSL)
 	F_CheckLevel(o_MenuMinSendLevel, c_InputSL)
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_ConvertToExe(*)
+{
+	T_ConvertToExe.Start(F_ConvertSay, {Icon: "imageres.dll", IconNumber: 123, Note: "On another computer run it from a separate folder: it unpacks its source files and examples of configuration there."})	;the same icon as in F_MenuTray
+}
+; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+F_ConvertSay(Text, Kind)
+{
+	global	;assume-global mode of operation
+
+	if (Kind = "Progress")
+		return F_TrayTip(Text)
+	return F_MsgBox(Kind = "Question" ? 4 + 32 : Kind = "Problem" ? c_MB_I_Exclamation : c_MB_I_AsteriskInfo, A_ScriptName, Text)
 }
 ; - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 F_CheckLevel(SubMenu, Level)	;the first position of the submenu is level 0

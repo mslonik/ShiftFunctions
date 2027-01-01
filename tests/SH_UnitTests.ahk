@@ -1323,6 +1323,26 @@ Test_Manager_CopyIsComplete()	;files from the repository InputHookManager; versi
 	T_Has(FileRead(T_Root . "\ShiftFunctions.ahk", "UTF-8"), "AddResource InputHookManager\InputHookManager.ahk", "executable file contains the manager")
 }
 
+Test_NoWarnings()	;ShiftFunctions.ahk uses #Warn: a warning would be displayed at each start, and it would stop the conversion to .exe. Here it is printed instead
+{
+	local	File := T_Dir . "\warnings.ahk", Code := 0
+	FileAppend("#Include " . T_Root . "`n" . StrReplace(FileRead(T_Root . "\ShiftFunctions.ahk", "UTF-8"), "`n#Warn", "`n#Warn All, StdOut`n;", , &Code, 1), File, "UTF-8"), T_Eq(Code, 1, "line #Warn")
+	RunWait(A_ComSpec . ' /c ""' . A_AhkPath . '" /ErrorStdOut=utf-8 /validate "' . File . '" > "' . File . '.txt" 2>&1"', , "Hide")
+	T_Eq(FileRead(File . ".txt", "UTF-8"), "", "warnings")
+}
+
+Test_ConvertToExe_Menu()	;the conversion itself is tested in the repository Hotstrings (Test_ConvertToExe.ahk), the library is a copy
+{
+	global
+	local	Found := 0, Old := T_ConvertToExe.GetOwnPropDesc("Compiler"), Source := FileRead(T_Root . "\ShiftFunctions.ahk", "UTF-8")
+	v_ConfigIni := T_Ini("a.ini"), F_MenuTray()
+	Loop DllCall("GetMenuItemCount", "Ptr", A_TrayMenu.Handle)
+		if (T_MenuText(A_Index) = "Convert to executable (.exe)")
+			Found++
+	T_Eq(Found, 1, "position of the menu"), T_ConvertToExe.DefineProp("Compiler", {Call: (*) => ""}), o_TestSpy.Messages := [], F_ConvertToExe(), T_ConvertToExe.DefineProp("Compiler", Old)
+	T_Has(o_TestSpy.Messages[1], "AutoHotkey Dash", "message"), T_Has(Source, 'FileInstall("ConvertToExe.ahk"', "it is packed into the .exe file, too"), T_Eq(InStr(Source, ";@Ahk2Exe-SetMainIcon"), 0, "no file with an icon is necessary")
+}
+
 ; - - - - - - - - - - - - - - TESTED SCRIPT - - - - - - - - - - - - - -
 #Include SH_UnitTests_Common.ahk
 #Include ..\ShiftFunctions.ahk
