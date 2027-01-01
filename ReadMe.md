@@ -487,6 +487,7 @@ All tests are in the folder *tests*:
 | 2.1.1   | 2026-12-29 | Fixed fast typing: Shift tapped before the previous key was released was ignored, e.g. `ś` instead of `Ś` at the beginning of a word. A capital letter sent by another script does not press Shift any more. Other scripts can tell which character is the last one (message *ShiftFunctions_LastCharacter*). |
 | 2.2.0   | 2026-12-30 | Tray menu → *Use InputHookManager*: one helper program reads the keyboard for **ShiftFunctions** and **Hotstrings**. Off by default. |
 | 2.2.1   | 2026-12-30 | Configuration files moved to the folder *configuration*, tests to the folder *tests*. Files next to the application, and shortcuts with a name like *Polish.ini*, work as before. |
+| 2.2.2   | 2027-01-01 | *InputHookManager* 1.2.0: *Tab* and *Enter* wait until **Hotstrings** has checked if they end a triggerstring. |
 
 <br /><br />
 
